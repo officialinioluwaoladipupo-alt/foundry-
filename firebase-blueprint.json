@@ -1,0 +1,254 @@
+{
+  "entities": {
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global Admin Console configuration controlling homepage tagline, ecosystem statuses, social links, and featured course slug.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tagline": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "current_year": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "founder_portfolio_url": { "type": "string", "maxLength": 240 },
+        "founder_bio_highlight": { "type": "string", "maxLength": 400 },
+        "community_url": { "type": "string", "maxLength": 300 },
+        "featured_course_slug": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "ecosystem": { "type": "object" },
+        "social_links": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tagline", "current_year", "founder_portfolio_url", "founder_bio_highlight", "community_url", "featured_course_slug", "ecosystem", "social_links", "updatedAt"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Polymorphic Foundry by IVO course document powering directory cards, detail pages, curriculum, pricing, free lessons, and dynamic CTA rules.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "subtitle": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "track": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "sort_order": { "type": "number" },
+        "has_detail_page": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "cover_image_url": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["waitlist", "early_bird", "standard", "self_paced", "closed"] },
+        "delivery_mode": { "type": "string", "enum": ["live_cohort", "self_paced"] },
+        "cohort_number": { "type": ["number", "null"] },
+        "next_cohort_number": { "type": ["number", "null"] },
+        "date_range": { "type": "string", "maxLength": 100 },
+        "launch_window": { "type": "string", "maxLength": 80 },
+        "duration_label": { "type": "string", "maxLength": 60 },
+        "format_label": { "type": "string", "maxLength": 120 },
+        "seat_cap": { "type": "string", "maxLength": 40 },
+        "early_bird_limit": { "type": "string", "maxLength": 40 },
+        "next_release_note": { "type": "string", "maxLength": 160 },
+        "problem": { "type": "object" },
+        "deliverables": { "type": "array" },
+        "curriculum": { "type": "array" },
+        "free_lesson": { "type": "object" },
+        "pricing": { "type": "object" },
+        "prerequisites": { "type": "array" },
+        "hosting_cost_note": { "type": "string", "maxLength": 500 },
+        "refund_policy": { "type": "string", "maxLength": 600 },
+        "faqs": { "type": "array" },
+        "testimonials": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "title", "subtitle", "track", "sort_order", "has_detail_page", "published", "status", "delivery_mode", "date_range", "launch_window", "duration_label", "format_label", "seat_cap", "early_bird_limit", "next_release_note", "problem", "deliverables", "curriculum", "free_lesson", "pricing", "prerequisites", "hosting_cost_note", "refund_policy", "faqs", "testimonials", "updatedAt"]
+    },
+    "Cohort": {
+      "title": "Cohort",
+      "description": "Live cohort schedule, capacity, early-bird status, and pricing tiers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["open", "waitlist", "full", "planned", "self-paced"] },
+        "start": { "type": "string", "minLength": 3, "maxLength": 60 },
+        "end": { "type": "string", "minLength": 3, "maxLength": 60 },
+        "capacity": { "type": "number" },
+        "seatsLeft": { "type": "number" },
+        "sessionCount": { "type": "number" },
+        "sessionDates": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "earlyBird": { "type": "object" },
+        "tiers": { "type": "array" },
+        "depositPrice": { "type": "string", "maxLength": 40 },
+        "balancePrice": { "type": "string", "maxLength": 40 },
+        "featured": { "type": "boolean" },
+        "isPublic": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "courseId", "name", "status", "start", "end", "capacity", "seatsLeft", "sessionCount", "sessionDates", "earlyBird", "tiers", "depositPrice", "balancePrice", "featured", "isPublic", "updatedAt"]
+    },
+    "CohortPrivate": {
+      "title": "CohortPrivate",
+      "description": "Private cohort group invite and live session links accessible only to enrolled students and admins.",
+      "type": "object",
+      "properties": {
+        "cohortId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "communityGroupLink": { "type": "string", "minLength": 8, "maxLength": 300 },
+        "liveSessionLink": { "type": "string", "maxLength": 300 },
+        "preWorkChecklistNote": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["cohortId", "communityGroupLink", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated member profile stored separately from public views.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 5, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["member"] },
+        "schoolOrStudio": { "type": "string", "maxLength": 120 },
+        "level": { "type": "string", "maxLength": 60 },
+        "portfolioUrl": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "WaitlistEntry": {
+      "title": "WaitlistEntry",
+      "description": "Waitlist submission for upcoming cohorts or planned courses.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 5, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "whatsapp": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "level": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "schoolOrStudio": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "hasPortfolioSite": { "type": "boolean" },
+        "biggestStruggle": { "type": "string", "minLength": 3, "maxLength": 400 },
+        "projectsReady": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "courseId", "name", "email", "whatsapp", "level", "schoolOrStudio", "hasPortfolioSite", "biggestStruggle", "projectsReady", "createdAt"]
+    },
+    "Enrollment": {
+      "title": "Enrollment",
+      "description": "Confirmed or deposit-paid student seat reservation in a cohort.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 5, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cohortId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tierId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "tierName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "whatsapp": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "level": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "schoolOrStudio": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "projectsReady": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "paymentPlan": { "type": "string", "enum": ["full", "installment"] },
+        "paymentStatus": { "type": "string", "enum": ["confirmed", "deposit_paid"] },
+        "paymentReference": { "type": "string", "maxLength": 100 },
+        "amountPaid": { "type": "string", "maxLength": 40 },
+        "acceptedTerms": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "cohortId", "courseId", "tierId", "tierName", "name", "email", "whatsapp", "level", "schoolOrStudio", "projectsReady", "paymentPlan", "paymentStatus", "acceptedTerms", "createdAt"]
+    },
+    "MemberProgress": {
+      "title": "MemberProgress",
+      "description": "Student onboarding checklist and 14-day deliverable completion tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 5, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cohortId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "onboardingSteps": { "type": "array" },
+        "completedDays": { "type": "array" },
+        "liveSiteUrl": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "cohortId", "onboardingSteps", "completedDays", "updatedAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Cohort community discussion, daily deliverable, or critique request.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 5, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorRole": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "category": { "type": "string", "enum": ["critique", "deliverable", "question", "announcement"] },
+        "dayNumber": { "type": "number" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "body": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "projectUrl": { "type": "string", "maxLength": 240 },
+        "usesAi": { "type": "boolean" },
+        "aiDisclosure": { "type": "string", "maxLength": 240 },
+        "visibility": { "type": "string", "enum": ["public", "community"] },
+        "replyCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "authorRole", "category", "title", "body", "usesAi", "visibility", "replyCount", "createdAt", "updatedAt"]
+    },
+    "CommunityReply": {
+      "title": "CommunityReply",
+      "description": "Structured peer feedback on a community post (what works and what could be better).",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 5, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "whatWorks": { "type": "string", "maxLength": 600 },
+        "whatCouldImprove": { "type": "string", "maxLength": 600 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 1000 },
+        "postVisibility": { "type": "string", "enum": ["public", "community"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "authorId", "authorName", "body", "postVisibility", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/site_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Global site CMS settings edited from the Admin Console."
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Polymorphic Foundry course catalog documents."
+    },
+    "/cohorts/{cohortId}": {
+      "schema": { "$ref": "#/entities/Cohort" },
+      "description": "Live cohort seat tracking and schedules."
+    },
+    "/cohortPrivate/{cohortId}": {
+      "schema": { "$ref": "#/entities/CohortPrivate" },
+      "description": "Private cohort community invite links for enrolled students."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private member profile documents."
+    },
+    "/waitlistEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/WaitlistEntry" },
+      "description": "Course waitlist signups."
+    },
+    "/enrollments/{enrollmentId}": {
+      "schema": { "$ref": "#/entities/Enrollment" },
+      "description": "Confirmed cohort enrollments keyed as {uid}_{cohortId}."
+    },
+    "/memberProgress/{progressId}": {
+      "schema": { "$ref": "#/entities/MemberProgress" },
+      "description": "Onboarding and 14-day deliverable progress keyed as {uid}_{cohortId}."
+    },
+    "/communityPosts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Community portal work-in-progress posts and announcements."
+    },
+    "/communityPosts/{postId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/CommunityReply" },
+      "description": "Constructive peer feedback replies on community posts."
+    }
+  }
+}

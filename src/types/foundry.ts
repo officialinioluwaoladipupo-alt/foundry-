@@ -1,0 +1,367 @@
+export type CourseStatus = 'waitlist' | 'early_bird' | 'standard' | 'self_paced' | 'closed';
+
+export type DeliveryMode = 'live_cohort' | 'self_paced';
+
+export type ArtifactType = 'website' | 'database' | 'workflow' | 'script' | 'toolkit';
+
+export interface SiteSettings {
+  id?: string;
+  tagline: string;
+  current_year: string;
+  founder_portfolio_url: string;
+  founder_bio_highlight: string;
+  community_url: string;
+  featured_course_slug: string;
+  ecosystem: {
+    learn_status: string;
+    community_status: string;
+    labs_status: string;
+  };
+  social_links: {
+    instagram: string;
+    x: string;
+    linkedin: string;
+    youtube: string;
+  };
+  updatedAt?: unknown;
+}
+
+export interface CourseProblem {
+  heading: string;
+  paragraphs: string[];
+  core_shift_statement: string;
+}
+
+export interface CourseDeliverable {
+  title: string;
+  description: string;
+  artifact_type: ArtifactType;
+}
+
+export interface CourseCurriculumItem {
+  step_label: string;
+  title: string;
+  summary: string;
+  deliverable_output?: string;
+}
+
+export interface CourseCurriculumGroup {
+  group_label: string;
+  items: CourseCurriculumItem[];
+}
+
+export interface CourseFreeLesson {
+  is_published: boolean;
+  slug: string;
+  badge: string;
+  title: string;
+  subtitle: string;
+  video_url: string;
+  duration: string;
+  key_takeaways: { title: string; description: string }[];
+  copy_paste_resource?: { label: string; content: string };
+  checklist_download_url?: string;
+}
+
+export interface CoursePricing {
+  is_announced: boolean;
+  ngn_early_bird: string;
+  ngn_standard: string;
+  ngn_deposit: string;
+  ngn_balance: string;
+  usd_standard: string;
+  show_installments: boolean;
+  waitlist_url: string;
+  paystack_early_url: string;
+  paystack_standard_url: string;
+  paystack_deposit_url: string;
+  gumroad_url: string;
+}
+
+export interface CourseFaq {
+  question: string;
+  answer: string;
+}
+
+export interface CourseTestimonial {
+  student_name: string;
+  role_or_school: string;
+  cohort_number: number;
+  quote: string;
+  live_project_url?: string;
+}
+
+export interface CourseDocument {
+  // Identity & Routing
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  track: string;
+  sort_order: number;
+  has_detail_page: boolean;
+  published: boolean;
+  cover_image_url?: string;
+
+  // Dynamic State & Cohort Metadata
+  status: CourseStatus;
+  delivery_mode: DeliveryMode;
+  cohort_number: number | null;
+  next_cohort_number: number | null;
+  date_range: string;
+  launch_window: string;
+  duration_label: string;
+  format_label: string;
+  seat_cap: string;
+  early_bird_limit: string;
+  next_release_note: string;
+
+  // Dynamic Problem Block
+  problem: CourseProblem;
+
+  // Dynamic Deliverables / Objects
+  deliverables: CourseDeliverable[];
+
+  // Dynamic Curriculum (Supports Weeks, Modules, or Phases)
+  curriculum: CourseCurriculumGroup[];
+
+  // Dynamic Free Lesson (Per Course)
+  free_lesson: CourseFreeLesson;
+
+  // Dynamic Pricing & Payment Links
+  pricing: CoursePricing;
+
+  // Dynamic Prerequisites, Policies, FAQs & Testimonials
+  prerequisites: string[];
+  hosting_cost_note: string;
+  refund_policy: string;
+  faqs: CourseFaq[];
+  testimonials: CourseTestimonial[];
+  updatedAt?: unknown;
+}
+
+// Keep Cohort & CohortPrivate for member workspace & seat tracking compatibility
+export interface Cohort {
+  id: string;
+  courseId: string;
+  name: string;
+  status: 'open' | 'waitlist' | 'full' | 'planned' | 'self-paced';
+  start: string;
+  end: string;
+  capacity: number;
+  seatsLeft: number;
+  sessionCount: number;
+  sessionDates: string;
+  earlyBird: {
+    active: boolean;
+    limit: number;
+    seatsLeft: number;
+    opens: string;
+    closes: string;
+  };
+  tiers: {
+    id: string;
+    name: string;
+    price: string;
+    description: string;
+    closes: string;
+    limit: number;
+    active: boolean;
+  }[];
+  depositPrice: string;
+  balancePrice: string;
+  featured: boolean;
+  isPublic: boolean;
+  updatedAt?: unknown;
+}
+
+export interface CohortPrivate {
+  cohortId: string;
+  communityGroupLink: string;
+  liveSessionLink?: string;
+  preWorkChecklistNote?: string;
+  updatedAt?: unknown;
+}
+
+export interface WaitlistEntry {
+  id?: string;
+  userId: string;
+  courseId: string;
+  name: string;
+  email: string;
+  whatsapp: string;
+  level: string;
+  schoolOrStudio: string;
+  hasPortfolioSite: boolean;
+  biggestStruggle: string;
+  projectsReady: string;
+  createdAt?: unknown;
+}
+
+export interface Enrollment {
+  id?: string;
+  userId: string;
+  cohortId: string;
+  courseId: string;
+  tierId: string;
+  tierName: string;
+  name: string;
+  email: string;
+  whatsapp: string;
+  level: string;
+  schoolOrStudio: string;
+  projectsReady: string;
+  paymentPlan: 'full' | 'installment';
+  paymentStatus: 'confirmed' | 'deposit_paid';
+  paymentReference?: string;
+  amountPaid?: string;
+  acceptedTerms: boolean;
+  createdAt?: unknown;
+}
+
+export interface MemberProgress {
+  userId: string;
+  cohortId: string;
+  onboardingSteps: string[];
+  completedDays: number[];
+  liveSiteUrl?: string;
+  updatedAt?: unknown;
+}
+
+export type PostCategory = 'critique' | 'deliverable' | 'question' | 'announcement';
+
+export interface CommunityPost {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorRole: string;
+  category: PostCategory;
+  dayNumber?: number;
+  title: string;
+  body: string;
+  projectUrl?: string;
+  usesAi: boolean;
+  aiDisclosure?: string;
+  visibility: 'public' | 'community';
+  replyCount: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface CommunityReply {
+  id: string;
+  postId: string;
+  authorId: string;
+  authorName: string;
+  whatWorks?: string;
+  whatCouldImprove?: string;
+  body: string;
+  postVisibility: 'public' | 'community';
+  createdAt?: unknown;
+}
+
+export interface DynamicCtaCopy {
+  navLabel: string;
+  primaryLabel: string;
+  primaryActionType: 'waitlist' | 'enroll_early' | 'enroll_standard' | 'self_paced' | 'closed_waitlist';
+  primaryExternalUrl: string;
+  secondaryLabel: string;
+  secondaryRoute: 'lesson' | 'lessons' | 'paystack_standard' | 'paystack_deposit';
+  secondaryExternalUrl: string;
+  internationalLabel?: string;
+  internationalUrl?: string;
+  microCopy: string;
+}
+
+export function getDynamicCtaCopy(course: CourseDocument): DynamicCtaCopy {
+  const cohortNum = course.cohort_number ?? 1;
+  const nextNum = course.next_cohort_number ?? cohortNum + 1;
+
+  switch (course.status) {
+    case 'waitlist':
+      return {
+        navLabel: `Join Cohort ${cohortNum} Waitlist`,
+        primaryLabel: `Join Cohort ${cohortNum} Waitlist`,
+        primaryActionType: 'waitlist',
+        primaryExternalUrl: course.pricing.waitlist_url,
+        secondaryLabel: 'Watch Free Lesson →',
+        secondaryRoute: 'lesson',
+        secondaryExternalUrl: '',
+        microCopy: `Cohort ${cohortNum} runs ${course.date_range}. Join the waitlist for early-bird access (${course.pricing.ngn_early_bird}) and the free mini-lesson.`,
+      };
+    case 'early_bird':
+      return {
+        navLabel: `Enroll in Cohort ${cohortNum}`,
+        primaryLabel: `Reserve Early-Bird Seat — ${course.pricing.ngn_early_bird}`,
+        primaryActionType: 'enroll_early',
+        primaryExternalUrl: course.pricing.paystack_early_url,
+        secondaryLabel: `Standard Seat — ${course.pricing.ngn_standard}`,
+        secondaryRoute: 'paystack_standard',
+        secondaryExternalUrl: course.pricing.paystack_standard_url,
+        internationalLabel: `Outside Nigeria? Gumroad (${course.pricing.usd_standard})`,
+        internationalUrl: course.pricing.gumroad_url,
+        microCopy: `Capped at ${course.seat_cap} students. Early-bird pricing closes once the first ${course.early_bird_limit} seats are claimed.`,
+      };
+    case 'standard':
+      return {
+        navLabel: `Enroll in Cohort ${cohortNum}`,
+        primaryLabel: `Reserve Cohort ${cohortNum} Seat — ${course.pricing.ngn_standard}`,
+        primaryActionType: 'enroll_standard',
+        primaryExternalUrl: course.pricing.paystack_standard_url,
+        secondaryLabel: course.pricing.show_installments
+          ? `Pay ${course.pricing.ngn_deposit} Deposit`
+          : 'Watch Free Lesson →',
+        secondaryRoute: course.pricing.show_installments ? 'paystack_deposit' : 'lesson',
+        secondaryExternalUrl: course.pricing.show_installments
+          ? course.pricing.paystack_deposit_url
+          : '',
+        internationalLabel: `Outside Nigeria? Gumroad (${course.pricing.usd_standard})`,
+        internationalUrl: course.pricing.gumroad_url,
+        microCopy: `Early-bird seats are filled. Standard enrollment is open (capped at ${course.seat_cap} students total).`,
+      };
+    case 'self_paced':
+      return {
+        navLabel: 'Get Instant Access',
+        primaryLabel: `Enroll Now — ${course.pricing.ngn_standard}`,
+        primaryActionType: 'self_paced',
+        primaryExternalUrl: course.pricing.paystack_standard_url,
+        secondaryLabel: 'Watch Free Lesson →',
+        secondaryRoute: 'lesson',
+        secondaryExternalUrl: '',
+        internationalLabel: `Outside Nigeria? Gumroad (${course.pricing.usd_standard})`,
+        internationalUrl: course.pricing.gumroad_url,
+        microCopy:
+          'Self-paced edition. Lifetime access to all recorded sessions, prompts, and checklists.',
+      };
+    case 'closed':
+      return {
+        navLabel: 'Join Next Waitlist',
+        primaryLabel: `Join Cohort ${nextNum} / Self-Paced Waitlist`,
+        primaryActionType: 'closed_waitlist',
+        primaryExternalUrl: course.pricing.waitlist_url,
+        secondaryLabel: 'Browse Free Lessons →',
+        secondaryRoute: 'lessons',
+        secondaryExternalUrl: '',
+        microCopy: `Cohort ${cohortNum} is currently in session. ${course.next_release_note}.`,
+      };
+  }
+}
+
+export function getCourseStatusBadge(course: CourseDocument): string {
+  switch (course.status) {
+    case 'waitlist':
+      return `WAITLIST OPEN · COHORT ${course.cohort_number ?? 1} (${course.date_range})`;
+    case 'early_bird':
+    case 'standard':
+      return `REGISTRATION OPEN · COHORT ${course.cohort_number ?? 1} (${course.date_range})`;
+    case 'self_paced':
+      return 'SELF-PACED EDITION · START ANYTIME';
+    case 'closed':
+      return `COHORT ${course.cohort_number ?? 1} IN SESSION · ${course.next_release_note.toUpperCase()}`;
+  }
+}
+
+export const ADMIN_EMAILS = [
+  'officialinioluwaoladipupo@gmail.com',
+  'inioluwa@ivostudio.com.ng',
+];

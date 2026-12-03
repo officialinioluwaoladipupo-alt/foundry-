@@ -1,0 +1,354 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Helper Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email in ['officialinioluwaoladipupo@gmail.com', 'inioluwa@ivostudio.com.ng']
+      );
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+        'tagline', 'current_year', 'founder_portfolio_url', 'founder_bio_highlight',
+        'community_url', 'featured_course_slug', 'ecosystem', 'social_links', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'tagline', 'current_year', 'founder_portfolio_url', 'founder_bio_highlight',
+        'community_url', 'featured_course_slug', 'ecosystem', 'social_links', 'updatedAt'
+      ]) &&
+      (!('id' in data) || isValidId(data.id)) &&
+      data.tagline is string && data.tagline.size() >= 3 && data.tagline.size() <= 160 &&
+      data.current_year is string && data.current_year.size() >= 4 && data.current_year.size() <= 16 &&
+      data.founder_portfolio_url is string && data.founder_portfolio_url.size() <= 240 &&
+      data.founder_bio_highlight is string && data.founder_bio_highlight.size() <= 400 &&
+      data.community_url is string && data.community_url.size() <= 300 &&
+      data.featured_course_slug is string && data.featured_course_slug.size() >= 2 && data.featured_course_slug.size() <= 80 &&
+      data.ecosystem is map &&
+      data.social_links is map &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidCourse(data) {
+      return data.keys().hasAll([
+        'id', 'slug', 'title', 'subtitle', 'track', 'sort_order', 'has_detail_page',
+        'published', 'status', 'delivery_mode', 'cohort_number', 'next_cohort_number',
+        'date_range', 'launch_window', 'duration_label', 'format_label', 'seat_cap',
+        'early_bird_limit', 'next_release_note', 'problem', 'deliverables', 'curriculum',
+        'free_lesson', 'pricing', 'prerequisites', 'hosting_cost_note', 'refund_policy',
+        'faqs', 'testimonials', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'slug', 'title', 'subtitle', 'track', 'sort_order', 'has_detail_page',
+        'published', 'cover_image_url', 'status', 'delivery_mode', 'cohort_number', 'next_cohort_number',
+        'date_range', 'launch_window', 'duration_label', 'format_label', 'seat_cap',
+        'early_bird_limit', 'next_release_note', 'problem', 'deliverables', 'curriculum',
+        'free_lesson', 'pricing', 'prerequisites', 'hosting_cost_note', 'refund_policy',
+        'faqs', 'testimonials', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 80 &&
+      data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+      data.subtitle is string && data.subtitle.size() >= 3 && data.subtitle.size() <= 300 &&
+      data.track is string && data.track.size() >= 2 && data.track.size() <= 120 &&
+      data.sort_order is number &&
+      data.has_detail_page is bool &&
+      data.published is bool &&
+      (!('cover_image_url' in data) || (data.cover_image_url is string && data.cover_image_url.size() <= 400)) &&
+      data.status in ['waitlist', 'early_bird', 'standard', 'self_paced', 'closed'] &&
+      data.delivery_mode in ['live_cohort', 'self_paced'] &&
+      (data.cohort_number == null || data.cohort_number is number) &&
+      (data.next_cohort_number == null || data.next_cohort_number is number) &&
+      data.date_range is string && data.date_range.size() <= 100 &&
+      data.launch_window is string && data.launch_window.size() <= 80 &&
+      data.duration_label is string && data.duration_label.size() <= 60 &&
+      data.format_label is string && data.format_label.size() <= 120 &&
+      data.seat_cap is string && data.seat_cap.size() <= 40 &&
+      data.early_bird_limit is string && data.early_bird_limit.size() <= 40 &&
+      data.next_release_note is string && data.next_release_note.size() <= 160 &&
+      data.problem is map &&
+      data.deliverables is list && data.deliverables.size() <= 20 &&
+      (data.deliverables.size() == 0 || data.deliverables[0] is map) &&
+      data.curriculum is list && data.curriculum.size() <= 15 &&
+      (data.curriculum.size() == 0 || data.curriculum[0] is map) &&
+      data.free_lesson is map &&
+      data.pricing is map &&
+      data.prerequisites is list && data.prerequisites.size() <= 15 &&
+      (data.prerequisites.size() == 0 || data.prerequisites[0] is string) &&
+      data.hosting_cost_note is string && data.hosting_cost_note.size() <= 500 &&
+      data.refund_policy is string && data.refund_policy.size() <= 600 &&
+      data.faqs is list && data.faqs.size() <= 25 &&
+      (data.faqs.size() == 0 || data.faqs[0] is map) &&
+      data.testimonials is list && data.testimonials.size() <= 30 &&
+      (data.testimonials.size() == 0 || data.testimonials[0] is map) &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidCohort(data) {
+      return data.keys().hasAll([
+        'id', 'courseId', 'name', 'status', 'start', 'end', 'capacity',
+        'seatsLeft', 'sessionCount', 'sessionDates', 'earlyBird', 'tiers',
+        'depositPrice', 'balancePrice', 'featured', 'isPublic', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'courseId', 'name', 'status', 'start', 'end', 'capacity',
+        'seatsLeft', 'sessionCount', 'sessionDates', 'earlyBird', 'tiers',
+        'depositPrice', 'balancePrice', 'featured', 'isPublic', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.courseId) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+      data.status in ['open', 'waitlist', 'full', 'planned', 'self-paced'] &&
+      data.start is string && data.start.size() >= 3 && data.start.size() <= 60 &&
+      data.end is string && data.end.size() >= 3 && data.end.size() <= 60 &&
+      data.capacity is number && data.capacity >= 1 && data.capacity <= 500 &&
+      data.seatsLeft is number && data.seatsLeft >= 0 && data.seatsLeft <= data.capacity &&
+      data.sessionCount is number && data.sessionCount >= 1 && data.sessionCount <= 30 &&
+      data.sessionDates is string && data.sessionDates.size() >= 3 && data.sessionDates.size() <= 200 &&
+      data.earlyBird is map &&
+      data.tiers is list && data.tiers.size() <= 10 &&
+      (data.tiers.size() == 0 || data.tiers[0] is map) &&
+      data.depositPrice is string && data.depositPrice.size() <= 40 &&
+      data.balancePrice is string && data.balancePrice.size() <= 40 &&
+      data.featured is bool &&
+      data.isPublic is bool &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidCohortPrivate(data, cohortId) {
+      return data.keys().hasAll(['cohortId', 'communityGroupLink', 'updatedAt']) &&
+      data.keys().hasOnly(['cohortId', 'communityGroupLink', 'liveSessionLink', 'preWorkChecklistNote', 'updatedAt']) &&
+      data.cohortId == cohortId &&
+      data.communityGroupLink is string && data.communityGroupLink.size() >= 8 && data.communityGroupLink.size() <= 300 &&
+      (!('liveSessionLink' in data) || (data.liveSessionLink is string && data.liveSessionLink.size() <= 300)) &&
+      (!('preWorkChecklistNote' in data) || (data.preWorkChecklistNote is string && data.preWorkChecklistNote.size() <= 500)) &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'schoolOrStudio', 'level', 'portfolioUrl', 'createdAt', 'updatedAt']) &&
+      data.uid == userId &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+      data.role == 'member' &&
+      (!('schoolOrStudio' in data) || (data.schoolOrStudio is string && data.schoolOrStudio.size() <= 120)) &&
+      (!('level' in data) || (data.level is string && data.level.size() <= 60)) &&
+      (!('portfolioUrl' in data) || (data.portfolioUrl is string && data.portfolioUrl.size() <= 200)) &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidWaitlistEntry(data) {
+      return data.keys().hasAll([
+        'userId', 'courseId', 'name', 'email', 'whatsapp', 'level',
+        'schoolOrStudio', 'hasPortfolioSite', 'biggestStruggle', 'projectsReady', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'courseId', 'name', 'email', 'whatsapp', 'level',
+        'schoolOrStudio', 'hasPortfolioSite', 'biggestStruggle', 'projectsReady', 'createdAt'
+      ]) &&
+      isValidId(data.userId) &&
+      isValidId(data.courseId) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+      data.whatsapp is string && data.whatsapp.size() >= 6 && data.whatsapp.size() <= 30 &&
+      data.level is string && data.level.size() >= 2 && data.level.size() <= 60 &&
+      data.schoolOrStudio is string && data.schoolOrStudio.size() >= 2 && data.schoolOrStudio.size() <= 120 &&
+      data.hasPortfolioSite is bool &&
+      data.biggestStruggle is string && data.biggestStruggle.size() >= 3 && data.biggestStruggle.size() <= 400 &&
+      data.projectsReady is string && data.projectsReady.size() >= 1 && data.projectsReady.size() <= 30 &&
+      data.createdAt == request.time;
+    }
+
+    function isValidEnrollment(data) {
+      return data.keys().hasAll([
+        'userId', 'cohortId', 'courseId', 'tierId', 'tierName', 'name',
+        'email', 'whatsapp', 'level', 'schoolOrStudio', 'projectsReady',
+        'paymentPlan', 'paymentStatus', 'acceptedTerms', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'cohortId', 'courseId', 'tierId', 'tierName', 'name',
+        'email', 'whatsapp', 'level', 'schoolOrStudio', 'projectsReady',
+        'paymentPlan', 'paymentStatus', 'paymentReference', 'amountPaid',
+        'acceptedTerms', 'createdAt'
+      ]) &&
+      isValidId(data.userId) &&
+      isValidId(data.cohortId) &&
+      isValidId(data.courseId) &&
+      data.tierId is string && data.tierId.size() >= 2 && data.tierId.size() <= 40 &&
+      data.tierName is string && data.tierName.size() >= 2 && data.tierName.size() <= 60 &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+      data.whatsapp is string && data.whatsapp.size() >= 6 && data.whatsapp.size() <= 30 &&
+      data.level is string && data.level.size() >= 2 && data.level.size() <= 60 &&
+      data.schoolOrStudio is string && data.schoolOrStudio.size() >= 2 && data.schoolOrStudio.size() <= 120 &&
+      data.projectsReady is string && data.projectsReady.size() >= 1 && data.projectsReady.size() <= 30 &&
+      data.paymentPlan in ['full', 'installment'] &&
+      data.paymentStatus in ['confirmed', 'deposit_paid'] &&
+      (!('paymentReference' in data) || (data.paymentReference is string && data.paymentReference.size() <= 100)) &&
+      (!('amountPaid' in data) || (data.amountPaid is string && data.amountPaid.size() <= 40)) &&
+      data.acceptedTerms == true &&
+      data.createdAt == request.time;
+    }
+
+    function isValidMemberProgress(data, progressId) {
+      return data.keys().hasAll(['userId', 'cohortId', 'onboardingSteps', 'completedDays', 'updatedAt']) &&
+      data.keys().hasOnly(['userId', 'cohortId', 'onboardingSteps', 'completedDays', 'liveSiteUrl', 'updatedAt']) &&
+      progressId == (data.userId + '_' + data.cohortId) &&
+      isValidId(data.cohortId) &&
+      data.onboardingSteps is list && data.onboardingSteps.size() <= 10 &&
+      (data.onboardingSteps.size() == 0 || data.onboardingSteps[0] is string) &&
+      data.completedDays is list && data.completedDays.size() <= 20 &&
+      (data.completedDays.size() == 0 || data.completedDays[0] is number) &&
+      (!('liveSiteUrl' in data) || (data.liveSiteUrl is string && data.liveSiteUrl.size() <= 240)) &&
+      data.updatedAt == request.time;
+    }
+
+    // --- Collection Rules ---
+
+    match /site_settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'global' || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(settingId) && isValidSiteSettings(incoming());
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    match /courses/{courseId} {
+      allow get: if isValidId(courseId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isAdmin() && isValidId(courseId) && isValidCourse(incoming()) && incoming().id == courseId;
+      allow update: if isAdmin() && isValidId(courseId) && isValidCourse(incoming()) &&
+        incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(courseId);
+    }
+
+    match /cohorts/{cohortId} {
+      allow get: if isValidId(cohortId) && (existing().isPublic == true || isAdmin());
+      allow list: if existing().isPublic == true || isAdmin();
+      allow create: if isAdmin() && isValidId(cohortId) && isValidCohort(incoming()) &&
+        incoming().id == cohortId &&
+        existsAfter(/databases/$(database)/documents/courses/$(incoming().courseId));
+      allow update: if isAdmin() && isValidId(cohortId) && isValidCohort(incoming()) &&
+        incoming().id == existing().id &&
+        existsAfter(/databases/$(database)/documents/courses/$(incoming().courseId)) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'courseId', 'name', 'status', 'start', 'end', 'capacity', 'seatsLeft',
+          'sessionCount', 'sessionDates', 'earlyBird', 'tiers',
+          'depositPrice', 'balancePrice', 'featured', 'isPublic', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(cohortId);
+    }
+
+    match /cohortPrivate/{cohortId} {
+      allow get: if isValidId(cohortId) && isAdmin();
+      allow create, update: if isAdmin() && isValidId(cohortId) && isValidCohortPrivate(incoming(), cohortId) &&
+        existsAfter(/databases/$(database)/documents/cohorts/$(cohortId));
+      allow delete: if isAdmin() && isValidId(cohortId);
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create, update, delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().role == existing().role &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'schoolOrStudio', 'level', 'portfolioUrl', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /waitlistEntries/{entryId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(entryId) &&
+        isValidWaitlistEntry(incoming()) &&
+        exists(/databases/$(database)/documents/courses/$(incoming().courseId));
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+
+    match /enrollments/{enrollmentId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(enrollmentId) &&
+        isValidEnrollment(incoming()) &&
+        exists(/databases/$(database)/documents/courses/$(incoming().courseId)) &&
+        (
+          isAdmin() ||
+          get(/databases/$(database)/documents/courses/$(incoming().courseId)).data.status in ['early_bird', 'standard', 'self_paced'] ||
+          get(/databases/$(database)/documents/cohorts/$(incoming().cohortId)).data.status in ['open', 'self-paced']
+        );
+      allow update: if isAdmin() && isValidId(enrollmentId) &&
+        isValidEnrollment(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().cohortId == existing().cohortId &&
+        incoming().courseId == existing().courseId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'tierId', 'tierName', 'paymentPlan']);
+      allow delete: if isAdmin() && isValidId(enrollmentId);
+    }
+
+    match /memberProgress/{progressId} {
+      allow get: if isValidId(progressId) && (isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid);
+      allow create: if isValidId(progressId) && isVerifiedUser() &&
+        incoming().userId == request.auth.uid &&
+        isValidMemberProgress(incoming(), progressId) &&
+        exists(/databases/$(database)/documents/cohorts/$(incoming().cohortId));
+      allow update: if isValidId(progressId) && isVerifiedUser() &&
+        existing().userId == request.auth.uid &&
+        isValidMemberProgress(incoming(), progressId) &&
+        incoming().userId == existing().userId &&
+        incoming().cohortId == existing().cohortId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['onboardingSteps', 'completedDays', 'liveSiteUrl', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(progressId);
+    }
+  }
+}

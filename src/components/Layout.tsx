@@ -1,0 +1,316 @@
+import React, { useState } from 'react';
+import { Menu, X } from 'lucide-react';
+import { useFoundry } from '../context/FoundryContext';
+
+export type AppRoute =
+  | 'home'
+  | 'courses'
+  | 'course'
+  | 'lessons'
+  | 'lesson'
+  | 'about'
+  | 'community'
+  | 'waitlist-thank-you'
+  | 'onboarding'
+  | 'policies'
+  | 'admin';
+
+export type PolicySection = 'refund' | 'privacy' | 'terms' | 'rules';
+
+interface LayoutProps {
+  route: AppRoute;
+  onNavigate: (
+    route: AppRoute,
+    options?: { courseSlug?: string; lessonSlug?: string; policy?: PolicySection }
+  ) => void;
+  children: React.ReactNode;
+}
+
+function isExternalUrl(url?: string): url is string {
+  return Boolean(url && /^https?:\/\//i.test(url.trim()));
+}
+
+export function Layout({ route, onNavigate, children }: LayoutProps) {
+  const { siteSettings, isAdmin } = useFoundry();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const navItems: { label: string; route: AppRoute }[] = [
+    { label: 'Home', route: 'home' },
+    { label: 'Courses', route: 'courses' },
+    { label: 'Free Lessons', route: 'lessons' },
+    { label: 'About', route: 'about' },
+    { label: 'Community', route: 'community' },
+  ];
+
+  const handleNav = (
+    target: AppRoute,
+    options?: { courseSlug?: string; lessonSlug?: string; policy?: PolicySection }
+  ) => {
+    setMobileMenuOpen(false);
+    onNavigate(target, options);
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#222320] text-[#DFE2E2]">
+      {/* Floating Graphite 3-Zone Top Bar */}
+      <header className="sticky top-0 z-40 pt-3 sm:pt-4 px-4 sm:px-6 bg-gradient-to-b from-[#222320] via-[#222320]/90 to-transparent">
+        <div className="max-w-[1200px] mx-auto bg-[#292B27]/95 backdrop-blur-md border border-[#353734] rounded-2xl px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          {/* Zone 1: Single-line Brand Wordmark */}
+          <button
+            type="button"
+            onClick={() => handleNav('home')}
+            className="inline-flex items-center gap-1.5 font-display text-base sm:text-lg font-semibold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer group"
+          >
+            <span>Foundry</span>
+            <span className="border border-[#D4FF3A] px-2 py-0.5 text-sm font-medium text-[#DFE2E2] group-hover:bg-[#D4FF3A] group-hover:text-[#222320] transition-colors">
+              by IVO
+            </span>
+          </button>
+
+          {/* Zone 2: Concise single-line navigation links */}
+          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-6">
+            {navItems.map((item) => {
+              const isActive =
+                route === item.route ||
+                (item.route === 'courses' && route === 'course') ||
+                (item.route === 'lessons' && route === 'lesson');
+              return (
+                <button
+                  key={item.route}
+                  type="button"
+                  onClick={() => handleNav(item.route)}
+                  className={`text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors py-1 border-b-2 ${
+                    isActive
+                      ? 'text-white border-[#D4FF3A]'
+                      : 'text-[#A2A6A0] border-transparent hover:text-white hover:border-[#353734]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Zone 3: Multi-course primary navigation CTA */}
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleNav('courses')}
+              className="hidden sm:inline-flex items-center justify-center px-5 py-2 text-sm font-medium rounded-full border border-[#D4FF3A] text-white hover:bg-[#D4FF3A] hover:text-[#222320] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Explore Courses
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-xl text-[#DFE2E2] border border-[#353734] bg-[#222320] cursor-pointer"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile navigation drawer */}
+        {mobileMenuOpen && (
+          <div className="md:hidden max-w-[1200px] mx-auto mt-2 rounded-2xl border border-[#353734] bg-[#292B27] px-6 py-5 space-y-4">
+            <div className="flex flex-col space-y-3">
+              {navItems.map((item) => (
+                <button
+                  key={item.route}
+                  type="button"
+                  onClick={() => handleNav(item.route)}
+                  className={`text-left text-base font-medium py-1.5 cursor-pointer ${
+                    route === item.route ? 'text-[#D4FF3A]' : 'text-[#DFE2E2]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="pt-3 border-t border-[#353734]">
+              <button
+                type="button"
+                onClick={() => handleNav('courses')}
+                className="w-full py-3 px-4 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
+              >
+                Explore Courses
+              </button>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1">{children}</main>
+
+      {/* Editorial Charcoal Footer */}
+      <footer className="border-t border-[#353734] bg-[#222320] mt-20">
+        <div className="max-w-[1200px] mx-auto px-6 py-14 grid grid-cols-1 md:grid-cols-12 gap-10">
+          <div className="md:col-span-5 space-y-4">
+            <div className="inline-flex items-center gap-1.5 font-display text-lg font-semibold text-white">
+              <span>Foundry</span>
+              <span className="border border-[#D4FF3A] px-2 py-0.5 text-sm font-medium text-[#DFE2E2]">
+                by IVO
+              </span>
+            </div>
+            <p className="text-sm text-[#DFE2E2] max-w-sm leading-relaxed">
+              Foundry by IVO — {siteSettings.tagline}
+            </p>
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-sm text-[#A2A6A0] pt-1">
+              {isExternalUrl(siteSettings.social_links.instagram) && (
+                <a
+                  href={siteSettings.social_links.instagram}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:text-[#D4FF3A] transition-colors"
+                >
+                  Instagram
+                </a>
+              )}
+              {isExternalUrl(siteSettings.social_links.x) && (
+                <>
+                  <span className="text-[#353734]" aria-hidden="true">·</span>
+                  <a
+                    href={siteSettings.social_links.x}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:text-[#D4FF3A] transition-colors"
+                  >
+                    X
+                  </a>
+                </>
+              )}
+              {isExternalUrl(siteSettings.social_links.linkedin) && (
+                <>
+                  <span className="text-[#353734]" aria-hidden="true">·</span>
+                  <a
+                    href={siteSettings.social_links.linkedin}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:text-[#D4FF3A] transition-colors"
+                  >
+                    LinkedIn
+                  </a>
+                </>
+              )}
+              {isExternalUrl(siteSettings.social_links.youtube) && (
+                <>
+                  <span className="text-[#353734]" aria-hidden="true">·</span>
+                  <a
+                    href={siteSettings.social_links.youtube}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:text-[#D4FF3A] transition-colors"
+                  >
+                    YouTube
+                  </a>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="md:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-8 text-sm">
+            <div className="space-y-3">
+              <p className="font-display font-semibold text-white">Explore</p>
+              <div className="flex flex-col space-y-2 text-[#A2A6A0]">
+                <button
+                  type="button"
+                  onClick={() => handleNav('courses')}
+                  className="text-left hover:text-white transition-colors cursor-pointer"
+                >
+                  Courses
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNav('lessons')}
+                  className="text-left hover:text-white transition-colors cursor-pointer"
+                >
+                  Free Lessons
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNav('community')}
+                  className="text-left hover:text-white transition-colors cursor-pointer"
+                >
+                  Community
+                </button>
+                <a
+                  href="mailto:inioluwa@ivostudio.com.ng"
+                  className="hover:text-white transition-colors"
+                >
+                  Contact
+                </a>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <p className="font-display font-semibold text-white">Portal</p>
+              <div className="flex flex-col space-y-2 text-[#A2A6A0]">
+                <button
+                  type="button"
+                  onClick={() => handleNav('about')}
+                  className="text-left hover:text-white transition-colors cursor-pointer"
+                >
+                  About IVO
+                </button>
+                <a
+                  href={siteSettings.founder_portfolio_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:text-[#D4FF3A] transition-colors"
+                >
+                  ivostudio.com.ng
+                </a>
+                {isAdmin && (
+                  <a
+                    href="#/admin"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-left hover:text-[#D4FF3A] transition-colors"
+                  >
+                    Admin Console ↗
+                  </a>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <p className="font-display font-semibold text-white">Policies</p>
+              <div className="flex flex-col space-y-2 text-[#A2A6A0]">
+                <button
+                  type="button"
+                  onClick={() => handleNav('policies', { policy: 'refund' })}
+                  className="text-left hover:text-white transition-colors cursor-pointer"
+                >
+                  Refund policy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNav('policies', { policy: 'privacy' })}
+                  className="text-left hover:text-white transition-colors cursor-pointer"
+                >
+                  Privacy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNav('policies', { policy: 'terms' })}
+                  className="text-left hover:text-white transition-colors cursor-pointer"
+                >
+                  Terms
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="max-w-[1200px] mx-auto px-6 py-6 border-t border-[#353734] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#A2A6A0]">
+          <span>
+            © {siteSettings.current_year} Foundry by IVO. Built by Inioluwa Oladipupo.
+          </span>
+          <span>Every course produces a working deliverable.</span>
+        </div>
+      </footer>
+    </div>
+  );
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Foundry by IVO",
+  "description": "Foundry by IVO teaches architects the digital skills architecture school leaves out: AI, code, automation and building for the web. Every course produces something real.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
