@@ -1,5 +1,12 @@
 import { useMemo } from 'react';
+import { motion } from 'motion/react';
 import { DynamicCourseCta } from '../components/DynamicCourseCta';
+import {
+  DraftStagger,
+  DraftStaggerItem,
+  EASE_ARCHITECTURAL,
+  HeroEntrance,
+} from '../components/MotionPrimitives';
 import { useFoundry } from '../context/FoundryContext';
 import type { CourseDocument } from '../types/foundry';
 import type { AppRoute } from '../components/Layout';
@@ -48,7 +55,7 @@ export function CoursesPage({ onNavigate, onWaitlist, onEnroll }: CoursesPagePro
   return (
     <div className="max-w-[1200px] mx-auto px-6 py-12 md:py-20">
       {/* Header */}
-      <div className="max-w-3xl pb-12">
+      <HeroEntrance className="max-w-3xl pb-12">
         <p className="text-xs font-mono text-[#D4FF3A] mb-3">Courses Directory</p>
         <h1 className="font-display text-4xl md:text-5xl font-bold tracking-tight text-white [text-wrap:balance] mb-4">
           Digital skills with a required build.
@@ -57,22 +64,26 @@ export function CoursesPage({ onNavigate, onWaitlist, onEnroll }: CoursesPagePro
           Courses launch one at a time. Every track ends with a live, working output you can put in
           front of employers, schools, or clients.
         </p>
-      </div>
+      </HeroEntrance>
 
       {/* Dynamic Course Cards ordered by sort_order */}
-      <div className="space-y-6">
+      <DraftStagger className="space-y-6">
         {orderedCourses.map((course, idx) => {
           const statusLabel = getDirectoryStatusLabel(course);
           const isHighlighted = course.status === 'early_bird' || course.status === 'standard';
           const imgSrc = resolveCourseImage(course.cover_image_url, idx);
 
           return (
-            <article
-              key={course.id}
-              className={`bg-[#292B27] rounded-3xl p-6 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center border ${
-                isHighlighted ? 'border-[#D4FF3A]/55' : 'border-[#353734]'
-              }`}
-            >
+            <DraftStaggerItem key={course.id}>
+              <motion.article
+                whileHover={{ y: -3 }}
+                transition={{ duration: 0.18, ease: EASE_ARCHITECTURAL }}
+                className={`bg-[#292B27] rounded-3xl p-6 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center border transition-colors ${
+                  isHighlighted
+                    ? 'border-[#D4FF3A]/55 hover:border-[#D4FF3A]'
+                    : 'border-[#353734] hover:border-[#52554E]'
+                }`}
+              >
               <div className="lg:col-span-4 overflow-hidden rounded-2xl border border-[#353734] bg-[#222320]">
                 <img
                   src={imgSrc}
@@ -127,10 +138,11 @@ export function CoursesPage({ onNavigate, onWaitlist, onEnroll }: CoursesPagePro
                   )}
                 </div>
               </div>
-            </article>
+            </motion.article>
+            </DraftStaggerItem>
           );
         })}
-      </div>
+      </DraftStagger>
     </div>
   );
 }

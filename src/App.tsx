@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { AnimatePresence, MotionConfig } from 'motion/react';
 import { EnrollmentModal, WaitlistModal } from './components/ActionModals';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout, type AppRoute, type PolicySection } from './components/Layout';
+import { PageTransition } from './components/MotionPrimitives';
 import { FoundryProvider, useFoundry } from './context/FoundryContext';
 import { AboutPage } from './pages/AboutPage';
 import { AdminConsolePage } from './pages/AdminConsolePage';
@@ -151,86 +153,98 @@ function FoundryShell() {
     ? cohorts.find((ch) => ch.courseId === enrollCourse.id) || featuredCohort
     : null;
 
+  const routeKey = `${route}:${route === 'course' ? selectedCourseSlug : ''}:${route === 'lesson' ? selectedLessonSlug : ''}:${route === 'policies' ? policySection : ''}`;
+
   return (
     <Layout route={route} onNavigate={navigate}>
-      {route === 'home' && (
-        <HomePage
-          onNavigate={navigate}
-          onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
-          onEnroll={(courseId) => setEnrollCourseId(courseId)}
-        />
-      )}
-      {route === 'courses' && (
-        <CoursesPage
-          onNavigate={navigate}
-          onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
-          onEnroll={(courseId) => setEnrollCourseId(courseId)}
-        />
-      )}
-      {route === 'course' && (
-        <CourseDetailPage
-          courseSlug={selectedCourseSlug}
-          onNavigate={navigate}
-          onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
-          onEnroll={(courseId) => setEnrollCourseId(courseId)}
-        />
-      )}
-      {(route === 'lessons' || route === 'lesson') && (
-        <FreeLessonPage
-          mode={route === 'lessons' ? 'index' : 'detail'}
-          lessonSlug={selectedLessonSlug}
-          onNavigate={navigate}
-          onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
-          onEnroll={(courseId) => setEnrollCourseId(courseId)}
-        />
-      )}
-      {route === 'about' && <AboutPage onNavigate={navigate} />}
-      {route === 'community' && <CommunityPortalPage onNavigate={navigate} />}
-      {route === 'waitlist-thank-you' && <WaitlistThankYouPage onNavigate={navigate} />}
-      {route === 'onboarding' && <OnboardingPage onNavigate={navigate} />}
-      {route === 'policies' && (
-        <PoliciesPage
-          activeSection={policySection}
-          onSelectSection={(section) => navigate('policies', { policy: section })}
-        />
-      )}
+      <AnimatePresence mode="wait">
+        <PageTransition routeKey={routeKey}>
+          {route === 'home' && (
+            <HomePage
+              onNavigate={navigate}
+              onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
+              onEnroll={(courseId) => setEnrollCourseId(courseId)}
+            />
+          )}
+          {route === 'courses' && (
+            <CoursesPage
+              onNavigate={navigate}
+              onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
+              onEnroll={(courseId) => setEnrollCourseId(courseId)}
+            />
+          )}
+          {route === 'course' && (
+            <CourseDetailPage
+              courseSlug={selectedCourseSlug}
+              onNavigate={navigate}
+              onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
+              onEnroll={(courseId) => setEnrollCourseId(courseId)}
+            />
+          )}
+          {(route === 'lessons' || route === 'lesson') && (
+            <FreeLessonPage
+              mode={route === 'lessons' ? 'index' : 'detail'}
+              lessonSlug={selectedLessonSlug}
+              onNavigate={navigate}
+              onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
+              onEnroll={(courseId) => setEnrollCourseId(courseId)}
+            />
+          )}
+          {route === 'about' && <AboutPage onNavigate={navigate} />}
+          {route === 'community' && <CommunityPortalPage onNavigate={navigate} />}
+          {route === 'waitlist-thank-you' && <WaitlistThankYouPage onNavigate={navigate} />}
+          {route === 'onboarding' && <OnboardingPage onNavigate={navigate} />}
+          {route === 'policies' && (
+            <PoliciesPage
+              activeSection={policySection}
+              onSelectSection={(section) => navigate('policies', { policy: section })}
+            />
+          )}
+        </PageTransition>
+      </AnimatePresence>
 
-      {waitlistCourse && (
-        <WaitlistModal
-          course={waitlistCourse}
-          onClose={() => setWaitlistCourseId(null)}
-          onSuccess={() => {
-            setWaitlistCourseId(null);
-            navigate('waitlist-thank-you');
-          }}
-        />
-      )}
+      <AnimatePresence>
+        {waitlistCourse && (
+          <WaitlistModal
+            key="waitlist-modal"
+            course={waitlistCourse}
+            onClose={() => setWaitlistCourseId(null)}
+            onSuccess={() => {
+              setWaitlistCourseId(null);
+              navigate('waitlist-thank-you');
+            }}
+          />
+        )}
 
-      {enrollCourse && enrollCohort && (
-        <EnrollmentModal
-          course={enrollCourse}
-          cohort={enrollCohort}
-          onClose={() => setEnrollCourseId(null)}
-          onSuccess={() => {
-            setEnrollCourseId(null);
-            navigate('onboarding');
-          }}
-          onOpenPolicy={(policy) => {
-            setEnrollCourseId(null);
-            navigate('policies', { policy });
-          }}
-        />
-      )}
+        {enrollCourse && enrollCohort && (
+          <EnrollmentModal
+            key="enrollment-modal"
+            course={enrollCourse}
+            cohort={enrollCohort}
+            onClose={() => setEnrollCourseId(null)}
+            onSuccess={() => {
+              setEnrollCourseId(null);
+              navigate('onboarding');
+            }}
+            onOpenPolicy={(policy) => {
+              setEnrollCourseId(null);
+              navigate('policies', { policy });
+            }}
+          />
+        )}
+      </AnimatePresence>
     </Layout>
   );
 }
 
 export default function App() {
   return (
-    <ErrorBoundary>
-      <FoundryProvider>
-        <FoundryShell />
-      </FoundryProvider>
-    </ErrorBoundary>
+    <MotionConfig reducedMotion="user">
+      <ErrorBoundary>
+        <FoundryProvider>
+          <FoundryShell />
+        </FoundryProvider>
+      </ErrorBoundary>
+    </MotionConfig>
   );
 }

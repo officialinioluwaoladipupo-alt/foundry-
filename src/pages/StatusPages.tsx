@@ -147,14 +147,30 @@ export function OnboardingPage({ onNavigate }: OnboardingPageProps) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ reference }),
         });
-        const data = (await response.json()) as {
+        const rawText = await response.text();
+        let data: {
           configured?: boolean;
           verified?: boolean;
           message?: string;
           transaction?: PaystackVerifiedTx;
-        };
+        } | null = null;
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          data = null;
+        }
 
         if (cancelled) return;
+
+        if (!data) {
+          setVerifyState({
+            status: 'failed',
+            reference,
+            message:
+              'Automatic verification requires the live backend server. Your Paystack receipt remains valid.',
+          });
+          return;
+        }
 
         if (data.configured === false) {
           setVerifyState({ status: 'unconfigured', reference });

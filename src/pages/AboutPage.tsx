@@ -1,3 +1,5 @@
+import { SurfaceDitherPattern } from '../components/DitherBackdrop';
+import { HeroEntrance } from '../components/MotionPrimitives';
 import { StudioImage } from '../components/StudioImage';
 import { useFoundry } from '../context/FoundryContext';
 import type { AppRoute } from '../components/Layout';
@@ -11,16 +13,18 @@ export function AboutPage({ onNavigate }: AboutPageProps) {
 
   return (
     <div className="max-w-[1200px] mx-auto px-6 py-12 md:py-20">
-      <div className="bg-[#292B27] border border-[#353734] rounded-3xl p-8 md:p-12 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-        <div className="lg:col-span-5">
-          <StudioImage
-            src="/src/assets/images/ivo_architect_portrait_1796278181668.jpg"
-            alt="Inioluwa Oladipupo (IVO) in architectural studio"
-            aspectClass="aspect-[3/4] rounded-2xl"
-          />
-        </div>
+      <HeroEntrance>
+        <div className="relative overflow-hidden bg-[#292B27] border border-[#353734] rounded-3xl p-8 md:p-12 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          <SurfaceDitherPattern variant="dark" />
+          <div className="relative z-10 lg:col-span-5">
+            <StudioImage
+              src="/src/assets/images/ivo_architect_portrait_1796278181668.jpg"
+              alt="Inioluwa Oladipupo (IVO) in architectural studio"
+              aspectClass="aspect-[3/4] rounded-2xl"
+            />
+          </div>
 
-        <div className="lg:col-span-7">
+          <div className="relative z-10 lg:col-span-7">
           <p className="text-xs font-mono text-[#D4FF3A] mb-3">About IVO</p>
           <h1 className="font-display text-3xl md:text-5xl font-bold tracking-tight leading-[1.06] text-white [text-wrap:balance] mb-6">
             Built by an architecture student who ships code.
@@ -64,6 +68,7 @@ export function AboutPage({ onNavigate }: AboutPageProps) {
           </div>
         </div>
       </div>
+      </HeroEntrance>
     </div>
   );
 }

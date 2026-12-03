@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink, Play } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { SurfaceDitherPattern } from '../components/DitherBackdrop';
 import { DynamicCourseCta } from '../components/DynamicCourseCta';
+import {
+  DraftReveal,
+  DraftStagger,
+  DraftStaggerItem,
+  EASE_ARCHITECTURAL,
+  HeroEntrance,
+} from '../components/MotionPrimitives';
 import { StudioImage } from '../components/StudioImage';
 import { useFoundry } from '../context/FoundryContext';
 import type { AppRoute, PolicySection } from '../components/Layout';
@@ -67,7 +76,7 @@ export function CourseDetailPage({
 
       {/* Hero */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
-        <div className="lg:col-span-7 flex flex-col justify-center">
+        <HeroEntrance className="lg:col-span-7 flex flex-col justify-center">
           <p className="text-xs font-mono text-[#D4FF3A] mb-3 tabular-nums">{kickerText}</p>
           <h1 className="font-display text-[clamp(2rem,3.8vw,3.35rem)] font-bold tracking-tight leading-[1.06] text-white [text-wrap:balance] mb-5">
             {course.title}
@@ -85,9 +94,9 @@ export function CourseDetailPage({
             onOpenLesson={(lessonSlug) => onNavigate('lesson', { lessonSlug })}
             onOpenLessonsHub={() => onNavigate('lessons')}
           />
-        </div>
+        </HeroEntrance>
 
-        <div className="lg:col-span-5">
+        <HeroEntrance delay={0.1} className="lg:col-span-5">
           <StudioImage
             src={
               course.cover_image_url &&
@@ -99,93 +108,101 @@ export function CourseDetailPage({
             alt={`${course.title} studio showcase`}
             aspectClass="aspect-[4/3] lg:aspect-auto lg:h-full"
           />
-        </div>
+        </HeroEntrance>
       </section>
 
       {/* The Problem */}
-      <section className="bg-[#292B27] border border-[#353734] rounded-2xl p-8 md:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8">
-        <div className="lg:col-span-4">
-          <p className="text-xs font-mono text-[#D4FF3A] mb-2">The Problem</p>
-          <h2 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-white [text-wrap:balance]">
-            {course.problem.heading}
-          </h2>
-        </div>
-        <div className="lg:col-span-8 space-y-4">
-          {course.problem.paragraphs.map((para, idx) => (
-            <p key={idx} className="text-base text-[#DFE2E2]/90 leading-relaxed max-w-[65ch]">
-              {para}
-            </p>
-          ))}
-          {course.problem.core_shift_statement && (
-            <div className="mt-4 bg-[#2A2F1E] border border-[#D4FF3A]/45 rounded-xl p-5">
-              <p className="text-xs font-mono text-[#D4FF3A] mb-1.5">The Shift</p>
-              <p className="text-sm md:text-base font-medium text-white leading-relaxed">
-                {course.problem.core_shift_statement}
+      <DraftReveal>
+        <section className="bg-[#292B27] border border-[#353734] rounded-2xl p-8 md:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div className="lg:col-span-4">
+            <p className="text-xs font-mono text-[#D4FF3A] mb-2">The Problem</p>
+            <h2 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-white [text-wrap:balance]">
+              {course.problem.heading}
+            </h2>
+          </div>
+          <div className="lg:col-span-8 space-y-4">
+            {course.problem.paragraphs.map((para, idx) => (
+              <p key={idx} className="text-base text-[#DFE2E2]/90 leading-relaxed max-w-[65ch]">
+                {para}
               </p>
-            </div>
-          )}
-        </div>
-      </section>
+            ))}
+            {course.problem.core_shift_statement && (
+              <div className="mt-4 bg-[#2A2F1E] border border-[#D4FF3A]/45 rounded-xl p-5">
+                <p className="text-xs font-mono text-[#D4FF3A] mb-1.5">The Shift</p>
+                <p className="text-sm md:text-base font-medium text-white leading-relaxed">
+                  {course.problem.core_shift_statement}
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
+      </DraftReveal>
 
       {/* What You Leave With (Deliverables) */}
       {course.deliverables.length > 0 && (
         <section>
-          <div className="mb-6">
+          <DraftReveal className="mb-6">
             <p className="text-xs font-mono text-[#D4FF3A] mb-2">Deliverables</p>
             <h2 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-white">
               What You Leave With
             </h2>
-          </div>
+          </DraftReveal>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <DraftStagger className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {course.deliverables.map((item, idx) => (
-              <div
-                key={`${item.title}-${idx}`}
-                className="bg-[#292B27] border border-[#353734] rounded-2xl p-6 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-3 text-xs font-mono">
-                    <span className="text-[#D4FF3A] tabular-nums">
-                      0{idx + 1}
-                    </span>
-                    <span className="uppercase tracking-wider text-[#A2A6A0]">
-                      {item.artifact_type}
-                    </span>
+              <DraftStaggerItem key={`${item.title}-${idx}`}>
+                <motion.div
+                  whileHover={{ y: -3 }}
+                  transition={{ duration: 0.18, ease: EASE_ARCHITECTURAL }}
+                  className="bg-[#292B27] border border-[#353734] hover:border-[#D4FF3A]/45 transition-colors rounded-2xl p-6 flex flex-col justify-between h-full"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-3 text-xs font-mono">
+                      <span className="text-[#D4FF3A] tabular-nums">
+                        0{idx + 1}
+                      </span>
+                      <span className="uppercase tracking-wider text-[#A2A6A0]">
+                        {item.artifact_type}
+                      </span>
+                    </div>
+                    <h3 className="font-display text-lg font-semibold text-white mb-2">
+                      {item.title}
+                    </h3>
+                    <p className="text-sm text-[#A2A6A0] leading-relaxed">{item.description}</p>
                   </div>
-                  <h3 className="font-display text-lg font-semibold text-white mb-2">
-                    {item.title}
-                  </h3>
-                  <p className="text-sm text-[#A2A6A0] leading-relaxed">{item.description}</p>
-                </div>
-              </div>
+                </motion.div>
+              </DraftStaggerItem>
             ))}
-          </div>
+          </DraftStagger>
         </section>
       )}
 
       {/* Course Free Preview */}
       {course.free_lesson.is_published && (
-        <section className="bg-[#2A2F1E] border border-[#D4FF3A]/45 rounded-2xl p-7 md:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="max-w-2xl">
-            <p className="text-xs font-mono text-[#D4FF3A] mb-2">
-              {course.free_lesson.badge} · {course.free_lesson.duration}
-            </p>
-            <h2 className="font-display text-2xl md:text-3xl font-semibold text-white mb-2">
-              {course.free_lesson.title}
-            </h2>
-            <p className="text-sm md:text-base text-[#DFE2E2]/85 leading-relaxed">
-              {course.free_lesson.subtitle}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('lesson', { lessonSlug: course.free_lesson.slug })}
-            className="inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start lg:self-center"
-          >
-            <Play className="w-4 h-4 fill-current" />
-            <span>Watch Free Breakdown ({course.free_lesson.duration}) →</span>
-          </button>
-        </section>
+        <DraftReveal>
+          <section className="relative overflow-hidden bg-[#2A2F1E] border border-[#D4FF3A]/45 rounded-2xl p-7 md:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <SurfaceDitherPattern variant="dark" />
+            <div className="relative z-10 max-w-2xl">
+              <p className="text-xs font-mono text-[#D4FF3A] mb-2">
+                {course.free_lesson.badge} · {course.free_lesson.duration}
+              </p>
+              <h2 className="font-display text-2xl md:text-3xl font-semibold text-white mb-2">
+                {course.free_lesson.title}
+              </h2>
+              <p className="text-sm md:text-base text-[#DFE2E2]/85 leading-relaxed">
+                {course.free_lesson.subtitle}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('lesson', { lessonSlug: course.free_lesson.slug })}
+              className="relative z-10 inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-all duration-150 hover:-translate-y-0.5 whitespace-nowrap shrink-0 cursor-pointer self-start lg:self-center"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>Watch Free Breakdown ({course.free_lesson.duration}) →</span>
+            </button>
+          </section>
+        </DraftReveal>
       )}
 
       {/* Curriculum & Build Schedule */}
@@ -528,11 +545,19 @@ export function CourseDetailPage({
                       <ChevronDown className="w-4 h-4 text-[#A2A6A0] shrink-0" />
                     )}
                   </button>
-                  {isOpen && (
-                    <p className="mt-3 pt-3 border-t border-[#353734] text-sm text-[#A2A6A0] leading-relaxed">
-                      {item.answer}
-                    </p>
-                  )}
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.p
+                        initial={{ opacity: 0, y: -4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.16, ease: EASE_ARCHITECTURAL }}
+                        className="mt-3 pt-3 border-t border-[#353734] text-sm text-[#A2A6A0] leading-relaxed"
+                      >
+                        {item.answer}
+                      </motion.p>
+                    )}
+                  </AnimatePresence>
                 </div>
               );
             })}
@@ -541,26 +566,31 @@ export function CourseDetailPage({
       )}
 
       {/* Bottom Vibrant Lime Banner */}
-      <section>
-        <div className="bg-[#D4FF3A] text-[#222320] rounded-3xl p-8 md:p-14 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-          <div className="max-w-xl">
-            <p className="text-xs font-mono text-[#222320]/80 font-medium mb-2 tabular-nums">
-              {kickerText}
-            </p>
-            <h2 className="font-display text-2xl md:text-4xl font-bold tracking-tight mb-2">
-              Leave with a real architectural deliverable.
-            </h2>
+      <DraftReveal>
+        <section>
+          <div className="relative overflow-hidden bg-[#D4FF3A] text-[#222320] rounded-3xl p-8 md:p-14 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+            <SurfaceDitherPattern variant="lime" />
+            <div className="relative z-10 max-w-xl">
+              <p className="text-xs font-mono text-[#222320]/80 font-medium mb-2 tabular-nums">
+                {kickerText}
+              </p>
+              <h2 className="font-display text-2xl md:text-4xl font-bold tracking-tight mb-2">
+                Leave with a real architectural deliverable.
+              </h2>
+            </div>
+            <div className="relative z-10">
+              <DynamicCourseCta
+                course={course}
+                variant="limeBanner"
+                onWaitlist={onWaitlist}
+                onEnroll={onEnroll}
+                onOpenLesson={(lessonSlug) => onNavigate('lesson', { lessonSlug })}
+                onOpenLessonsHub={() => onNavigate('lessons')}
+              />
+            </div>
           </div>
-          <DynamicCourseCta
-            course={course}
-            variant="limeBanner"
-            onWaitlist={onWaitlist}
-            onEnroll={onEnroll}
-            onOpenLesson={(lessonSlug) => onNavigate('lesson', { lessonSlug })}
-            onOpenLessonsHub={() => onNavigate('lessons')}
-          />
-        </div>
-      </section>
+        </section>
+      </DraftReveal>
     </div>
   );
 }

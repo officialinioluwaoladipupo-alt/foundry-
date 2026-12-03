@@ -1,6 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Check, Copy, Download, Play } from 'lucide-react';
+import { motion } from 'motion/react';
+import { SurfaceDitherPattern } from '../components/DitherBackdrop';
 import { DynamicCourseCta } from '../components/DynamicCourseCta';
+import {
+  DraftReveal,
+  DraftStagger,
+  DraftStaggerItem,
+  EASE_ARCHITECTURAL,
+  HeroEntrance,
+} from '../components/MotionPrimitives';
 import { useFoundry } from '../context/FoundryContext';
 import { CHECKLIST_ITEMS } from '../data/seedData';
 import { downloadAiSlopChecklist } from '../utils/checklistDownload';
@@ -109,7 +118,7 @@ export function FreeLessonPage({
   if (mode === 'index') {
     return (
       <div className="max-w-[1200px] mx-auto px-6 py-12 md:py-20">
-        <div className="max-w-3xl pb-12">
+        <HeroEntrance className="max-w-3xl pb-12">
           <p className="text-xs font-mono text-[#D4FF3A] mb-3">Free Lessons</p>
           <h1 className="font-display text-4xl md:text-5xl font-bold tracking-tight text-white [text-wrap:balance] mb-4">
             Free practical lessons for architects who build.
@@ -118,53 +127,56 @@ export function FreeLessonPage({
             Focused architectural teardowns, custom instructions, and audit checklists drawn directly
             from Foundry cohorts.
           </p>
-        </div>
+        </HeroEntrance>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <DraftStagger className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {publishedLessonCourses.map((course) => (
-            <article
-              key={course.id}
-              className="bg-[#292B27] border border-[#353734] rounded-3xl overflow-hidden flex flex-col justify-between"
-            >
-              <div>
-                <img
-                  src="/src/assets/images/lesson_slop_comparison_1796278182741.jpg"
-                  alt={course.free_lesson.title}
-                  referrerPolicy="no-referrer"
-                  className="w-full aspect-[16/9] object-cover border-b border-[#353734]"
-                />
-                <div className="p-7">
-                  <p className="text-xs font-mono text-[#D4FF3A] mb-2">
-                    From: {course.title} · {course.free_lesson.duration}
-                  </p>
-                  <h2 className="font-display text-2xl font-bold text-white mb-3">
-                    {course.free_lesson.title}
-                  </h2>
-                  <p className="text-sm text-[#A2A6A0] leading-relaxed">
-                    {course.free_lesson.subtitle}
-                  </p>
+            <DraftStaggerItem key={course.id}>
+              <motion.article
+                whileHover={{ y: -3 }}
+                transition={{ duration: 0.18, ease: EASE_ARCHITECTURAL }}
+                className="bg-[#292B27] border border-[#353734] hover:border-[#D4FF3A]/45 transition-colors rounded-3xl overflow-hidden flex flex-col justify-between h-full"
+              >
+                <div>
+                  <img
+                    src="/src/assets/images/lesson_slop_comparison_1796278182741.jpg"
+                    alt={course.free_lesson.title}
+                    referrerPolicy="no-referrer"
+                    className="w-full aspect-[16/9] object-cover border-b border-[#353734]"
+                  />
+                  <div className="p-7">
+                    <p className="text-xs font-mono text-[#D4FF3A] mb-2">
+                      From: {course.title} · {course.free_lesson.duration}
+                    </p>
+                    <h2 className="font-display text-2xl font-bold text-white mb-3">
+                      {course.free_lesson.title}
+                    </h2>
+                    <p className="text-sm text-[#A2A6A0] leading-relaxed">
+                      {course.free_lesson.subtitle}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <div className="px-7 pb-7 pt-2 flex items-center justify-between gap-4">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('lesson', { lessonSlug: course.free_lesson.slug })}
-                  className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
-                >
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  <span>Watch Lesson →</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('course', { courseSlug: course.slug })}
-                  className="text-xs font-medium text-[#DFE2E2] hover:text-[#D4FF3A] cursor-pointer"
-                >
-                  View Course
-                </button>
-              </div>
-            </article>
+                <div className="px-7 pb-7 pt-2 flex items-center justify-between gap-4">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('lesson', { lessonSlug: course.free_lesson.slug })}
+                    className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span>Watch Lesson →</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('course', { courseSlug: course.slug })}
+                    className="text-xs font-medium text-[#DFE2E2] hover:text-[#D4FF3A] cursor-pointer"
+                  >
+                    View Course
+                  </button>
+                </div>
+              </motion.article>
+            </DraftStaggerItem>
           ))}
-        </div>
+        </DraftStagger>
       </div>
     );
   }
@@ -196,7 +208,7 @@ export function FreeLessonPage({
       </div>
 
       {/* Header */}
-      <div className="max-w-3xl mb-12">
+      <HeroEntrance className="max-w-3xl mb-12">
         <p className="text-xs font-mono text-[#D4FF3A] mb-3">
           {lesson.badge} · {lesson.duration}
         </p>
@@ -211,7 +223,7 @@ export function FreeLessonPage({
             href={lesson.checklist_download_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-all duration-150 hover:-translate-y-0.5 whitespace-nowrap"
           >
             <Download className="w-4 h-4" />
             <span>Download Checklist ↓</span>
@@ -220,13 +232,13 @@ export function FreeLessonPage({
           <button
             type="button"
             onClick={downloadAiSlopChecklist}
-            className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-all duration-150 hover:-translate-y-0.5 cursor-pointer whitespace-nowrap"
           >
             <Download className="w-4 h-4" />
             <span>Download Checklist ↓</span>
           </button>
         ) : null}
-      </div>
+      </HeroEntrance>
 
       {/* Video Player or Interactive Teardown */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-16">
@@ -321,24 +333,29 @@ export function FreeLessonPage({
       {/* Key Takeaways */}
       {lesson.key_takeaways.length > 0 && (
         <section className="mb-16">
-          <p className="text-xs font-mono text-[#D4FF3A] mb-2">Key Takeaways</p>
-          <h2 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-white mb-6">
-            What to Apply Today
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <DraftReveal>
+            <p className="text-xs font-mono text-[#D4FF3A] mb-2">Key Takeaways</p>
+            <h2 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-white mb-6">
+              What to Apply Today
+            </h2>
+          </DraftReveal>
+          <DraftStagger className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {lesson.key_takeaways.map((takeaway, idx) => (
-              <div
-                key={takeaway.title}
-                className="bg-[#292B27] border border-[#353734] rounded-2xl p-6"
-              >
-                <p className="font-mono text-xs text-[#D4FF3A] mb-3 tabular-nums">0{idx + 1}</p>
-                <h3 className="font-display text-lg font-semibold text-white mb-2">
-                  {takeaway.title}
-                </h3>
-                <p className="text-sm text-[#A2A6A0] leading-relaxed">{takeaway.description}</p>
-              </div>
+              <DraftStaggerItem key={takeaway.title}>
+                <motion.div
+                  whileHover={{ y: -3 }}
+                  transition={{ duration: 0.18, ease: EASE_ARCHITECTURAL }}
+                  className="bg-[#292B27] border border-[#353734] hover:border-[#D4FF3A]/45 transition-colors rounded-2xl p-6 h-full"
+                >
+                  <p className="font-mono text-xs text-[#D4FF3A] mb-3 tabular-nums">0{idx + 1}</p>
+                  <h3 className="font-display text-lg font-semibold text-white mb-2">
+                    {takeaway.title}
+                  </h3>
+                  <p className="text-sm text-[#A2A6A0] leading-relaxed">{takeaway.description}</p>
+                </motion.div>
+              </DraftStaggerItem>
             ))}
-          </div>
+          </DraftStagger>
         </section>
       )}
 
@@ -535,34 +552,37 @@ export function FreeLessonPage({
       )}
 
       {/* Parent Course Conversion Banner */}
-      <section className="bg-[#D4FF3A] text-[#222320] rounded-3xl p-8 md:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-        <div className="max-w-xl">
-          <p className="text-xs font-mono text-[#222320]/80 font-medium mb-2">
-            Ready to build the full system?
-          </p>
-          <h2 className="font-display text-2xl md:text-3xl font-bold tracking-tight mb-2">
-            {parentCourse.title}
-          </h2>
-          <p className="text-sm md:text-base text-[#222320]/85">{parentCourse.subtitle}</p>
-        </div>
-        <div className="shrink-0">
-          <DynamicCourseCta
-            course={parentCourse}
-            variant="limeBanner"
-            onWaitlist={onWaitlist}
-            onEnroll={onEnroll}
-            onOpenLesson={(slug) => onNavigate('lesson', { lessonSlug: slug })}
-            onOpenLessonsHub={() => onNavigate('lessons')}
-          />
-          <button
-            type="button"
-            onClick={() => onNavigate('course', { courseSlug: parentCourse.slug })}
-            className="mt-3 text-xs font-semibold text-[#222320] underline underline-offset-4 cursor-pointer"
-          >
-            View Full Syllabus →
-          </button>
-        </div>
-      </section>
+      <DraftReveal>
+        <section className="relative overflow-hidden bg-[#D4FF3A] text-[#222320] rounded-3xl p-8 md:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+          <SurfaceDitherPattern variant="lime" />
+          <div className="relative z-10 max-w-xl">
+            <p className="text-xs font-mono text-[#222320]/80 font-medium mb-2">
+              Ready to build the full system?
+            </p>
+            <h2 className="font-display text-2xl md:text-3xl font-bold tracking-tight mb-2">
+              {parentCourse.title}
+            </h2>
+            <p className="text-sm md:text-base text-[#222320]/85">{parentCourse.subtitle}</p>
+          </div>
+          <div className="relative z-10 shrink-0">
+            <DynamicCourseCta
+              course={parentCourse}
+              variant="limeBanner"
+              onWaitlist={onWaitlist}
+              onEnroll={onEnroll}
+              onOpenLesson={(slug) => onNavigate('lesson', { lessonSlug: slug })}
+              onOpenLessonsHub={() => onNavigate('lessons')}
+            />
+            <button
+              type="button"
+              onClick={() => onNavigate('course', { courseSlug: parentCourse.slug })}
+              className="mt-3 text-xs font-semibold text-[#222320] underline underline-offset-4 cursor-pointer"
+            >
+              View Full Syllabus →
+            </button>
+          </div>
+        </section>
+      </DraftReveal>
     </div>
   );
 }

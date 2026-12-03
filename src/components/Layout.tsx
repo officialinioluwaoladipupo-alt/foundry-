@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { Menu, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useFoundry } from '../context/FoundryContext';
+import { DitherBackdrop } from './DitherBackdrop';
+import { EASE_ARCHITECTURAL } from './MotionPrimitives';
 
 export type AppRoute =
   | 'home'
@@ -51,7 +54,9 @@ export function Layout({ route, onNavigate, children }: LayoutProps) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#222320] text-[#DFE2E2]">
+    <div className="relative min-h-screen flex flex-col bg-[#222320] text-[#DFE2E2] overflow-x-clip">
+      <DitherBackdrop />
+
       {/* Floating Graphite 3-Zone Top Bar */}
       <header className="sticky top-0 z-40 pt-3 sm:pt-4 px-4 sm:px-6 bg-gradient-to-b from-[#222320] via-[#222320]/90 to-transparent">
         <div className="max-w-[1200px] mx-auto bg-[#292B27]/95 backdrop-blur-md border border-[#353734] rounded-2xl px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -79,13 +84,18 @@ export function Layout({ route, onNavigate, children }: LayoutProps) {
                   key={item.route}
                   type="button"
                   onClick={() => handleNav(item.route)}
-                  className={`text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors py-1 border-b-2 ${
-                    isActive
-                      ? 'text-white border-[#D4FF3A]'
-                      : 'text-[#A2A6A0] border-transparent hover:text-white hover:border-[#353734]'
+                  className={`relative text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors py-1.5 ${
+                    isActive ? 'text-white' : 'text-[#A2A6A0] hover:text-white'
                   }`}
                 >
                   {item.label}
+                  {isActive && (
+                    <motion.span
+                      layoutId="foundry-nav-underline"
+                      transition={{ duration: 0.22, ease: EASE_ARCHITECTURAL }}
+                      className="absolute left-0 right-0 bottom-0 h-0.5 bg-[#D4FF3A]"
+                    />
+                  )}
                 </button>
               );
             })}
@@ -112,40 +122,48 @@ export function Layout({ route, onNavigate, children }: LayoutProps) {
         </div>
 
         {/* Mobile navigation drawer */}
-        {mobileMenuOpen && (
-          <div className="md:hidden max-w-[1200px] mx-auto mt-2 rounded-2xl border border-[#353734] bg-[#292B27] px-6 py-5 space-y-4">
-            <div className="flex flex-col space-y-3">
-              {navItems.map((item) => (
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: EASE_ARCHITECTURAL }}
+              className="md:hidden max-w-[1200px] mx-auto mt-2 rounded-2xl border border-[#353734] bg-[#292B27] px-6 py-5 space-y-4"
+            >
+              <div className="flex flex-col space-y-3">
+                {navItems.map((item) => (
+                  <button
+                    key={item.route}
+                    type="button"
+                    onClick={() => handleNav(item.route)}
+                    className={`text-left text-base font-medium py-1.5 cursor-pointer ${
+                      route === item.route ? 'text-[#D4FF3A]' : 'text-[#DFE2E2]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <div className="pt-3 border-t border-[#353734]">
                 <button
-                  key={item.route}
                   type="button"
-                  onClick={() => handleNav(item.route)}
-                  className={`text-left text-base font-medium py-1.5 cursor-pointer ${
-                    route === item.route ? 'text-[#D4FF3A]' : 'text-[#DFE2E2]'
-                  }`}
+                  onClick={() => handleNav('courses')}
+                  className="w-full py-3 px-4 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
                 >
-                  {item.label}
+                  Explore Courses
                 </button>
-              ))}
-            </div>
-            <div className="pt-3 border-t border-[#353734]">
-              <button
-                type="button"
-                onClick={() => handleNav('courses')}
-                className="w-full py-3 px-4 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
-              >
-                Explore Courses
-              </button>
-            </div>
-          </div>
-        )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1">{children}</main>
+      <main className="relative z-10 flex-1">{children}</main>
 
       {/* Editorial Charcoal Footer */}
-      <footer className="border-t border-[#353734] bg-[#222320] mt-20">
+      <footer className="relative z-10 border-t border-[#353734] bg-[#222320]/95 mt-20">
         <div className="max-w-[1200px] mx-auto px-6 py-14 grid grid-cols-1 md:grid-cols-12 gap-10">
           <div className="md:col-span-5 space-y-4">
             <div className="inline-flex items-center gap-1.5 font-display text-lg font-semibold text-white">

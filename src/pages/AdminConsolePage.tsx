@@ -290,7 +290,8 @@ export function AdminConsolePage() {
         },
       });
 
-      const data = (await response.json()) as {
+      const rawText = await response.text();
+      let data: {
         configured?: boolean;
         message?: string;
         error?: string;
@@ -305,7 +306,20 @@ export function AdminConsolePage() {
           cohortId?: string;
           tierName?: string;
         }>;
-      };
+      } | null = null;
+
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        data = null;
+      }
+
+      if (!data) {
+        setPaystackSyncNotice(
+          'Paystack backend route (/api/paystack/transactions) was not found on this URL. Re-deploy/re-share the app or open the Dev Preview URL so the backend server is active.'
+        );
+        return;
+      }
 
       if (!response.ok) {
         setPaystackSyncNotice(data.error || data.message || 'Unable to sync Paystack transactions.');
@@ -314,7 +328,7 @@ export function AdminConsolePage() {
 
       if (data.configured === false) {
         setPaystackSyncNotice(
-          'Add PAYSTACK_SECRET_KEY in AI Studio Settings -> Secrets to enable live Paystack sync.'
+          'Add PAYSTACK_SECRET_KEY in your host environment variables (Vercel -> Settings -> Environment Variables, or AI Studio -> Settings -> Secrets) and redeploy to enable Paystack sync.'
         );
         return;
       }

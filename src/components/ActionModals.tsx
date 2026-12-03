@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useFoundry } from '../context/FoundryContext';
+import { EASE_ARCHITECTURAL } from './MotionPrimitives';
 import type { Cohort, CourseDocument } from '../types/foundry';
 
 interface WaitlistModalProps {
@@ -54,13 +56,23 @@ export function WaitlistModal({ course, onClose, onSuccess }: WaitlistModalProps
     'w-full px-3.5 py-2.5 text-sm rounded-xl border border-[#353734] bg-[#222320] text-[#DFE2E2] placeholder:text-[#7A7E78] focus:border-[#D4FF3A] focus:outline-none';
 
   return (
-    <div
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.18 }}
       className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="waitlist-modal-title"
     >
-      <div className="bg-[#292B27] border border-[#353734] rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 md:p-8 shadow-2xl text-[#DFE2E2]">
+      <motion.div
+        initial={{ opacity: 0, y: 12, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 8, scale: 0.98 }}
+        transition={{ duration: 0.2, ease: EASE_ARCHITECTURAL }}
+        className="bg-[#292B27] border border-[#353734] rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 md:p-8 shadow-2xl text-[#DFE2E2]"
+      >
         <div className="flex items-start justify-between gap-4 mb-6">
           <div>
             <p className="text-xs font-mono text-[#D4FF3A] mb-1">
@@ -224,8 +236,8 @@ export function WaitlistModal({ course, onClose, onSuccess }: WaitlistModalProps
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
 
@@ -321,13 +333,23 @@ export function EnrollmentModal({
     'w-full px-3.5 py-2.5 text-sm rounded-xl border border-[#353734] bg-[#222320] text-[#DFE2E2] placeholder:text-[#7A7E78] focus:border-[#D4FF3A] focus:outline-none';
 
   return (
-    <div
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.18 }}
       className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="enroll-modal-title"
     >
-      <div className="bg-[#292B27] border border-[#353734] rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 md:p-8 shadow-2xl text-[#DFE2E2]">
+      <motion.div
+        initial={{ opacity: 0, y: 12, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 8, scale: 0.98 }}
+        transition={{ duration: 0.2, ease: EASE_ARCHITECTURAL }}
+        className="bg-[#292B27] border border-[#353734] rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 md:p-8 shadow-2xl text-[#DFE2E2]"
+      >
         <div className="flex items-start justify-between gap-4 mb-6">
           <div>
             <p className="text-xs font-mono text-[#D4FF3A] mb-1 tabular-nums">
@@ -557,7 +579,7 @@ export function EnrollmentModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
