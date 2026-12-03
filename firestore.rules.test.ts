@@ -106,10 +106,10 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
   },
   {
     id: 12,
-    name: 'Enrollment Payment Status Tampering',
+    name: 'Enrollment Payment Status & Installment Tampering',
     collection: 'enrollments/user_cohort-1',
     operation: 'update',
     expected: 'PERMISSION_DENIED',
-    description: 'Enrolled member attempts to alter paymentStatus from deposit_paid to confirmed.'
+    description: 'Non-admin attempts to alter paymentStatus from deposit_paid to confirmed or forge installmentStage.'
   }
 ];

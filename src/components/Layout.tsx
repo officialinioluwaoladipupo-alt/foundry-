@@ -73,7 +73,7 @@ export function Layout({ route, onNavigate, children }: LayoutProps) {
           </button>
 
           {/* Zone 2: Concise single-line navigation links */}
-          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-6">
+          <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-6">
             {navItems.map((item) => {
               const isActive =
                 route === item.route ||
@@ -113,7 +113,7 @@ export function Layout({ route, onNavigate, children }: LayoutProps) {
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-xl text-[#DFE2E2] border border-[#353734] bg-[#222320] cursor-pointer"
+              className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-xl text-[#DFE2E2] border border-[#353734] bg-[#222320] cursor-pointer"
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -121,7 +121,7 @@ export function Layout({ route, onNavigate, children }: LayoutProps) {
           </div>
         </div>
 
-        {/* Mobile navigation drawer */}
+        {/* Mobile & Tablet navigation drawer */}
         <AnimatePresence>
           {mobileMenuOpen && (
             <motion.div
@@ -129,27 +129,33 @@ export function Layout({ route, onNavigate, children }: LayoutProps) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.18, ease: EASE_ARCHITECTURAL }}
-              className="md:hidden max-w-[1200px] mx-auto mt-2 rounded-2xl border border-[#353734] bg-[#292B27] px-6 py-5 space-y-4"
+              className="lg:hidden max-w-[1200px] mx-auto mt-2 rounded-2xl border border-[#353734] bg-[#292B27] px-5 py-4 space-y-3 max-h-[calc(100vh-5.5rem)] overflow-y-auto shadow-2xl"
             >
-              <div className="flex flex-col space-y-3">
-                {navItems.map((item) => (
-                  <button
-                    key={item.route}
-                    type="button"
-                    onClick={() => handleNav(item.route)}
-                    className={`text-left text-base font-medium py-1.5 cursor-pointer ${
-                      route === item.route ? 'text-[#D4FF3A]' : 'text-[#DFE2E2]'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+              <div className="flex flex-col space-y-1">
+                {navItems.map((item) => {
+                  const isActive =
+                    route === item.route ||
+                    (item.route === 'courses' && route === 'course') ||
+                    (item.route === 'lessons' && route === 'lesson');
+                  return (
+                    <button
+                      key={item.route}
+                      type="button"
+                      onClick={() => handleNav(item.route)}
+                      className={`text-left text-base font-medium min-h-[44px] px-2 rounded-lg flex items-center cursor-pointer transition-colors ${
+                        isActive ? 'text-[#D4FF3A] bg-[#222320]/60' : 'text-[#DFE2E2] hover:text-white'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
               </div>
               <div className="pt-3 border-t border-[#353734]">
                 <button
                   type="button"
                   onClick={() => handleNav('courses')}
-                  className="w-full py-3 px-4 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
+                  className="w-full min-h-[44px] py-3 px-4 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
                 >
                   Explore Courses
                 </button>
@@ -163,8 +169,8 @@ export function Layout({ route, onNavigate, children }: LayoutProps) {
       <main className="relative z-10 flex-1">{children}</main>
 
       {/* Editorial Charcoal Footer */}
-      <footer className="relative z-10 border-t border-[#353734] bg-[#222320]/95 mt-20">
-        <div className="max-w-[1200px] mx-auto px-6 py-14 grid grid-cols-1 md:grid-cols-12 gap-10">
+      <footer className="relative z-10 border-t border-[#353734] bg-[#222320]/95 mt-14 sm:mt-20">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 sm:py-14 grid grid-cols-1 md:grid-cols-12 gap-8 sm:gap-10">
           <div className="md:col-span-5 space-y-4">
             <div className="inline-flex items-center gap-1.5 font-display text-lg font-semibold text-white">
               <span>Foundry</span>
@@ -322,7 +328,7 @@ export function Layout({ route, onNavigate, children }: LayoutProps) {
           </div>
         </div>
 
-        <div className="max-w-[1200px] mx-auto px-6 py-6 border-t border-[#353734] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#A2A6A0]">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 border-t border-[#353734] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#A2A6A0]">
           <span>
             © {siteSettings.current_year} Foundry by IVO. Built by Inioluwa Oladipupo.
           </span>

@@ -4,11 +4,6 @@ import path from 'node:path';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 
-interface VercelResponse extends ServerResponse {
-  status?: (code: number) => VercelResponse;
-  json?: (payload: unknown) => void;
-}
-
 interface VerifiedPaystackTx {
   reference: string;
   email: string;
@@ -22,6 +17,16 @@ interface VerifiedPaystackTx {
   courseId?: string;
   cohortId?: string;
   tierName?: string;
+  tierType?: string;
+  isWaitlisted?: boolean;
+  paymentPlan?: 'full' | 'installment';
+  installmentStage?: 'full' | 'deposit' | 'balance';
+  parentReference?: string;
+  balanceRemaining?: string;
+  codeUsed?: string;
+  level?: string;
+  schoolOrStudio?: string;
+  projectsReady?: string;
 }
 
 const ADMIN_EMAILS = [
@@ -89,6 +94,14 @@ function normalizePaystackData(data: Record<string, unknown>): VerifiedPaystackT
 
   const amountSubunit = typeof data.amount === 'number' ? data.amount : Number(data.amount) || 0;
   const currency = typeof data.currency === 'string' ? data.currency : 'NGN';
+  const paymentPlan = metadata.paymentPlan === 'installment' ? 'installment' : 'full';
+  const rawStage = typeof metadata.installmentStage === 'string' ? metadata.installmentStage : '';
+  const installmentStage: 'full' | 'deposit' | 'balance' =
+    rawStage === 'balance'
+      ? 'balance'
+      : rawStage === 'deposit' || paymentPlan === 'installment'
+        ? 'deposit'
+        : 'full';
 
   return {
     reference,
@@ -108,6 +121,24 @@ function normalizePaystackData(data: Record<string, unknown>): VerifiedPaystackT
     courseId: typeof metadata.courseId === 'string' ? metadata.courseId : undefined,
     cohortId: typeof metadata.cohortId === 'string' ? metadata.cohortId : undefined,
     tierName: typeof metadata.tierName === 'string' ? metadata.tierName : undefined,
+    tierType: typeof metadata.tierType === 'string' ? metadata.tierType : undefined,
+    isWaitlisted: typeof metadata.isWaitlisted === 'boolean' ? metadata.isWaitlisted : undefined,
+    paymentPlan,
+    installmentStage,
+    parentReference:
+      typeof metadata.parentReference === 'string' && metadata.parentReference
+        ? metadata.parentReference
+        : undefined,
+    balanceRemaining:
+      installmentStage === 'balance'
+        ? '₦0 (Settled)'
+        : typeof metadata.balanceLabel === 'string' && metadata.balanceLabel
+          ? metadata.balanceLabel
+          : undefined,
+    codeUsed: typeof metadata.codeUsed === 'string' && metadata.codeUsed ? metadata.codeUsed : undefined,
+    level: typeof metadata.level === 'string' ? metadata.level : undefined,
+    schoolOrStudio: typeof metadata.schoolOrStudio === 'string' ? metadata.schoolOrStudio : undefined,
+    projectsReady: typeof metadata.projectsReady === 'string' ? metadata.projectsReady : undefined,
   };
 }
 
@@ -127,7 +158,7 @@ async function verifyAdminBearer(req: IncomingMessage): Promise<boolean> {
   }
 }
 
-export default async function handler(req: IncomingMessage, res: VercelResponse) {
+export default async function handler(req: IncomingMessage, res: ServerResponse) {
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     sendJson(res, 405, { error: 'Method not allowed.' });
@@ -150,7 +181,7 @@ export default async function handler(req: IncomingMessage, res: VercelResponse)
   }
 
   try {
-    const response = await fetch('https://api.paystack.co/transaction?status=success&perPage=50', {
+    const response = await fetch('https://api.paystack.co/transaction?status=success&perPage=100', {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${secretKey}`,

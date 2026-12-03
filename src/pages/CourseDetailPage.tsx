@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink, Play } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { resolveCourseCoverImage } from '../assets/studioAssets';
 import { SurfaceDitherPattern } from '../components/DitherBackdrop';
 import { DynamicCourseCta } from '../components/DynamicCourseCta';
 import {
@@ -60,13 +61,13 @@ export function CourseDetailPage({
       : 'Course Pricing';
 
   return (
-    <div className="max-w-[1200px] mx-auto px-6 py-10 md:py-16 space-y-12">
+    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 md:py-16 space-y-10 md:space-y-12">
       {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-xs font-mono text-[#A2A6A0]">
+      <div className="flex items-center gap-2 text-xs font-mono text-[#A2A6A0] min-w-0">
         <button
           type="button"
           onClick={() => onNavigate('courses')}
-          className="hover:text-[#D4FF3A] transition-colors cursor-pointer"
+          className="hover:text-[#D4FF3A] transition-colors cursor-pointer shrink-0"
         >
           Courses
         </button>
@@ -75,16 +76,16 @@ export function CourseDetailPage({
       </div>
 
       {/* Hero */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
         <HeroEntrance className="lg:col-span-7 flex flex-col justify-center">
-          <p className="text-xs font-mono text-[#D4FF3A] mb-3 tabular-nums">{kickerText}</p>
-          <h1 className="font-display text-[clamp(2rem,3.8vw,3.35rem)] font-bold tracking-tight leading-[1.06] text-white [text-wrap:balance] mb-5">
+          <p className="text-xs font-mono text-[#D4FF3A] mb-3 tabular-nums leading-relaxed">{kickerText}</p>
+          <h1 className="font-display text-[clamp(1.85rem,5vw,3.35rem)] font-bold tracking-tight leading-[1.06] text-white [text-wrap:balance] mb-4 sm:mb-5">
             {course.title}
           </h1>
           <p className="text-base md:text-lg text-[#DFE2E2] leading-relaxed mb-4 max-w-[60ch]">
             {course.subtitle}
           </p>
-          <p className="text-xs font-mono text-[#A2A6A0] mb-8">Track: {course.track}</p>
+          <p className="text-xs font-mono text-[#A2A6A0] mb-6 sm:mb-8">Track: {course.track}</p>
 
           <DynamicCourseCta
             course={course}
@@ -98,13 +99,7 @@ export function CourseDetailPage({
 
         <HeroEntrance delay={0.1} className="lg:col-span-5">
           <StudioImage
-            src={
-              course.cover_image_url &&
-              (/^https?:\/\//i.test(course.cover_image_url.trim()) ||
-                course.cover_image_url.trim().startsWith('/'))
-                ? course.cover_image_url.trim()
-                : '/src/assets/images/course_portfolio_showcase_1796278183056.jpg'
-            }
+            src={resolveCourseCoverImage(course.cover_image_url, 0)}
             alt={`${course.title} studio showcase`}
             aspectClass="aspect-[4/3] lg:aspect-auto lg:h-full"
           />
@@ -113,7 +108,7 @@ export function CourseDetailPage({
 
       {/* The Problem */}
       <DraftReveal>
-        <section className="bg-[#292B27] border border-[#353734] rounded-2xl p-8 md:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <section className="bg-[#292B27] border border-[#353734] rounded-2xl p-5 sm:p-8 md:p-12 grid grid-cols-1 lg:grid-cols-12 gap-6 md:gap-8">
           <div className="lg:col-span-4">
             <p className="text-xs font-mono text-[#D4FF3A] mb-2">The Problem</p>
             <h2 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-white [text-wrap:balance]">
@@ -180,7 +175,7 @@ export function CourseDetailPage({
       {/* Course Free Preview */}
       {course.free_lesson.is_published && (
         <DraftReveal>
-          <section className="relative overflow-hidden bg-[#2A2F1E] border border-[#D4FF3A]/45 rounded-2xl p-7 md:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <section className="relative overflow-hidden bg-[#2A2F1E] border border-[#D4FF3A]/45 rounded-2xl p-5 sm:p-7 md:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <SurfaceDitherPattern variant="dark" />
             <div className="relative z-10 max-w-2xl">
               <p className="text-xs font-mono text-[#D4FF3A] mb-2">
@@ -196,9 +191,9 @@ export function CourseDetailPage({
             <button
               type="button"
               onClick={() => onNavigate('lesson', { lessonSlug: course.free_lesson.slug })}
-              className="relative z-10 inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-all duration-150 hover:-translate-y-0.5 whitespace-nowrap shrink-0 cursor-pointer self-start lg:self-center"
+              className="relative z-10 w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 min-h-[44px] text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-all duration-150 hover:-translate-y-0.5 text-center whitespace-normal sm:whitespace-nowrap shrink-0 cursor-pointer self-stretch sm:self-start lg:self-center"
             >
-              <Play className="w-4 h-4 fill-current" />
+              <Play className="w-4 h-4 fill-current shrink-0" />
               <span>Watch Free Breakdown ({course.free_lesson.duration}) →</span>
             </button>
           </section>
@@ -207,8 +202,8 @@ export function CourseDetailPage({
 
       {/* Curriculum & Build Schedule */}
       {curriculumGroups.length > 0 && (
-        <section className="bg-[#292B27] border border-[#353734] rounded-2xl p-7 md:p-10">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
+        <section className="bg-[#292B27] border border-[#353734] rounded-2xl p-5 sm:p-7 md:p-10">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 sm:gap-6 mb-6 sm:mb-8">
             <div>
               <p className="text-xs font-mono text-[#D4FF3A] mb-2">Curriculum &amp; Build Schedule</p>
               <h2 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-white">
@@ -217,13 +212,13 @@ export function CourseDetailPage({
             </div>
 
             {curriculumGroups.length > 1 && (
-              <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#222320] border border-[#353734] rounded-xl self-start">
+              <div className="flex flex-wrap sm:inline-flex items-center gap-1 p-1 bg-[#222320] border border-[#353734] rounded-xl w-full sm:w-auto self-start">
                 {curriculumGroups.map((grp, idx) => (
                   <button
                     key={grp.group_label}
                     type="button"
                     onClick={() => setActiveGroupIdx(idx)}
-                    className={`px-4 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                    className={`flex-1 sm:flex-none px-3 sm:px-4 py-2 sm:py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer text-center ${
                       activeGroupIdx === idx
                         ? 'bg-[#D4FF3A] text-[#222320] font-semibold'
                         : 'text-[#A2A6A0] hover:text-white'
@@ -271,7 +266,7 @@ export function CourseDetailPage({
 
       {/* Prerequisites */}
       {course.prerequisites.length > 0 && (
-        <section className="bg-[#292B27] border border-[#353734] rounded-2xl p-7 md:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <section className="bg-[#292B27] border border-[#353734] rounded-2xl p-5 sm:p-7 md:p-10 grid grid-cols-1 lg:grid-cols-12 gap-6 md:gap-8">
           <div className="lg:col-span-4">
             <p className="text-xs font-mono text-[#D4FF3A] mb-2">Prerequisites</p>
             <h2 className="font-display text-2xl font-semibold text-white">
@@ -295,84 +290,93 @@ export function CourseDetailPage({
 
       {/* Enrollment & Pricing */}
       {course.pricing.is_announced && (
-        <section className="bg-[#292B27] border border-[#353734] rounded-2xl p-7 md:p-10">
+        <section className="bg-[#292B27] border border-[#353734] rounded-2xl p-5 sm:p-7 md:p-10">
           <p className="text-xs font-mono text-[#D4FF3A] mb-2">Enrollment &amp; Pricing</p>
-          <h2 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-white mb-8">
+          <h2 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-white mb-6 sm:mb-8">
             {pricingHeading}
           </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-            {/* Early-Bird Card */}
-            {(course.status === 'waitlist' || course.status === 'early_bird') && (
-              <div className="rounded-2xl border border-[#D4FF3A]/55 bg-[#2A2F1E] p-7 flex flex-col justify-between">
-                <div>
-                  <p className="text-xs font-mono text-[#D4FF3A] mb-2">
-                    First {course.early_bird_limit} seats
-                  </p>
-                  <div className="flex items-baseline justify-between gap-4 mb-3">
-                    <h3 className="font-display text-xl font-semibold text-white">Early-Bird</h3>
-                    <span className="font-mono text-2xl font-medium tabular-nums text-[#D4FF3A]">
-                      {course.pricing.ngn_early_bird}
-                    </span>
-                  </div>
-                  <p className="text-sm text-[#DFE2E2]/85 leading-relaxed mb-6">
-                    Waitlist priority rate for the first {course.early_bird_limit} students who
-                    commit to sharing a short testimonial and presenting at the final showcase.
-                  </p>
-                </div>
-                {course.status === 'early_bird' && isExternalUrl(course.pricing.paystack_early_url) ? (
-                  <a
-                    href={course.pricing.paystack_early_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block text-center w-full py-2.5 px-4 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors"
-                  >
-                    Reserve Early-Bird Seat
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      course.status === 'early_bird' ? onEnroll(course.id) : onWaitlist(course.id)
-                    }
-                    className="w-full py-2.5 px-4 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
-                  >
-                    {course.status === 'early_bird'
-                      ? `Reserve Early-Bird Seat — ${course.pricing.ngn_early_bird}`
-                      : `Join Waitlist for Early-Bird (${course.pricing.ngn_early_bird})`}
-                  </button>
-                )}
-              </div>
-            )}
-
-            {/* Standard Card */}
-            <div className="rounded-2xl border border-[#353734] bg-[#222320] p-7 flex flex-col justify-between">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 mb-8">
+            {/* Standard Public Seat Card */}
+            <div className="rounded-2xl border border-[#D4FF3A]/55 bg-[#2A2F1E] p-5 sm:p-7 flex flex-col justify-between">
               <div>
-                <p className="text-xs font-mono text-[#A2A6A0] mb-2">
+                <p className="text-xs font-mono text-[#D4FF3A] mb-2">
                   {course.status === 'self_paced' ? 'Self-Paced Edition' : 'Full Cohort Seat'}
                 </p>
-                <div className="flex items-baseline justify-between gap-4 mb-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 sm:gap-4 mb-3">
                   <h3 className="font-display text-xl font-semibold text-white">Standard</h3>
                   <span className="font-mono text-2xl font-medium tabular-nums text-[#D4FF3A]">
                     {course.pricing.ngn_standard}
                   </span>
                 </div>
-                <p className="text-sm text-[#A2A6A0] leading-relaxed mb-6">
+                <p className="text-sm text-[#DFE2E2]/85 leading-relaxed mb-6">
                   Full curriculum access, {course.format_label}, checklists, custom instructions,
-                  and community support.
+                  private course group, and final showcase.
                 </p>
               </div>
-              {(course.status === 'early_bird' ||
-                course.status === 'standard' ||
-                course.status === 'self_paced') &&
-              isExternalUrl(course.pricing.paystack_standard_url) ? (
+              <button
+                type="button"
+                onClick={() =>
+                  course.status === 'waitlist' || course.status === 'closed'
+                    ? onWaitlist(course.id)
+                    : onEnroll(course.id)
+                }
+                className="w-full py-2.5 px-4 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
+              >
+                {course.status === 'waitlist' || course.status === 'closed'
+                  ? 'Join Waitlist'
+                  : `Reserve Seat — ${course.pricing.ngn_standard}`}
+              </button>
+            </div>
+
+            {/* Waitlist & Installment Code Card (No private pricing exposed) */}
+            <div className="rounded-2xl border border-[#353734] bg-[#222320] p-5 sm:p-7 flex flex-col justify-between">
+              <div>
+                <p className="text-xs font-mono text-[#D4FF3A] mb-2">Code-Gated Access</p>
+                <h3 className="font-display text-xl font-semibold text-white mb-3">
+                  Waitlist &amp; Installment Codes
+                </h3>
+                <p className="text-sm text-[#A2A6A0] leading-relaxed mb-6">
+                  {course.status === 'waitlist'
+                    ? 'Join the waitlist to receive your private waitlist early-bird or installment code inside the course waitlist WhatsApp group.'
+                    : 'Waitlisted members or approved installment buyers can enter their course code inside checkout to verify waitlist status or unlock split payments.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  course.status === 'waitlist' || course.status === 'closed'
+                    ? onWaitlist(course.id)
+                    : onEnroll(course.id)
+                }
+                className="w-full py-2.5 px-4 text-sm font-semibold rounded-full border border-[#D4FF3A] text-[#D4FF3A] hover:bg-[#D4FF3A] hover:text-[#222320] transition-colors cursor-pointer"
+              >
+                {course.status === 'waitlist' || course.status === 'closed'
+                  ? 'Join Waitlist Group'
+                  : 'Enter Course Code & Checkout'}
+              </button>
+            </div>
+
+            {/* International Card */}
+            <div className="rounded-2xl border border-[#353734] bg-[#222320] p-5 sm:p-7 flex flex-col justify-between space-y-5">
+              <div>
+                <p className="text-xs font-mono text-[#A2A6A0] mb-2">Outside Nigeria?</p>
+                <h3 className="font-display text-xl font-semibold text-white mb-3">
+                  International Edition
+                </h3>
+                <p className="text-sm text-[#A2A6A0] leading-relaxed tabular-nums">
+                  Pay in USD via Gumroad ({course.pricing.usd_standard}) for international cards and Apple Pay.
+                </p>
+              </div>
+              {isExternalUrl(course.pricing.gumroad_url) ? (
                 <a
-                  href={course.pricing.paystack_standard_url}
+                  href={course.pricing.gumroad_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block text-center w-full py-2.5 px-4 text-sm font-semibold rounded-full border border-[#D4FF3A] text-white hover:bg-[#D4FF3A] hover:text-[#222320] transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 w-full py-2.5 px-4 text-sm font-semibold rounded-full border border-[#353734] text-white hover:border-[#D4FF3A] hover:text-[#D4FF3A] transition-colors"
                 >
-                  Reserve Standard Seat — {course.pricing.ngn_standard}
+                  <span>Checkout on Gumroad</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               ) : (
                 <button
@@ -382,75 +386,11 @@ export function CourseDetailPage({
                       ? onWaitlist(course.id)
                       : onEnroll(course.id)
                   }
-                  className="w-full py-2.5 px-4 text-sm font-semibold rounded-full border border-[#D4FF3A] text-white hover:bg-[#D4FF3A] hover:text-[#222320] transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-4 text-sm font-semibold rounded-full border border-[#353734] text-white hover:border-[#D4FF3A] hover:text-[#D4FF3A] transition-colors cursor-pointer"
                 >
-                  {course.status === 'waitlist' || course.status === 'closed'
-                    ? 'Join Waitlist'
-                    : `Reserve Seat — ${course.pricing.ngn_standard}`}
+                  Request international access →
                 </button>
               )}
-            </div>
-
-            {/* Installments or International Card */}
-            <div className="rounded-2xl border border-[#353734] bg-[#222320] p-7 flex flex-col justify-between space-y-5">
-              {course.pricing.show_installments && (
-                <div>
-                  <p className="text-xs font-mono text-[#D4FF3A] mb-1">2-Part Installment</p>
-                  <p className="text-sm text-white font-medium mb-1 tabular-nums">
-                    {course.pricing.ngn_deposit} deposit now · {course.pricing.ngn_balance} balance
-                    before Week 2
-                  </p>
-                  {(course.status === 'standard' || course.status === 'early_bird') &&
-                    (isExternalUrl(course.pricing.paystack_deposit_url) ? (
-                      <a
-                        href={course.pricing.paystack_deposit_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-block mt-2 text-xs font-medium text-[#D4FF3A] underline underline-offset-4"
-                      >
-                        Pay {course.pricing.ngn_deposit} Deposit via Paystack →
-                      </a>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => onEnroll(course.id)}
-                        className="mt-2 text-xs font-medium text-[#D4FF3A] underline underline-offset-4 cursor-pointer"
-                      >
-                        Choose Installment Plan →
-                      </button>
-                    ))}
-                </div>
-              )}
-
-              <div className={course.pricing.show_installments ? 'pt-4 border-t border-[#353734]' : ''}>
-                <p className="text-xs font-mono text-[#A2A6A0] mb-1">Outside Nigeria?</p>
-                <p className="text-sm text-white font-medium mb-2 tabular-nums">
-                  International Edition via Gumroad ({course.pricing.usd_standard})
-                </p>
-                {isExternalUrl(course.pricing.gumroad_url) ? (
-                  <a
-                    href={course.pricing.gumroad_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#D4FF3A] hover:underline"
-                  >
-                    <span>Checkout on Gumroad</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      course.status === 'waitlist' || course.status === 'closed'
-                        ? onWaitlist(course.id)
-                        : onEnroll(course.id)
-                    }
-                    className="text-xs font-medium text-[#D4FF3A] hover:underline cursor-pointer"
-                  >
-                    Request international access →
-                  </button>
-                )}
-              </div>
             </div>
           </div>
 
@@ -528,7 +468,7 @@ export function CourseDetailPage({
               return (
                 <div
                   key={`${item.question}-${idx}`}
-                  className="bg-[#292B27] border border-[#353734] rounded-2xl px-6 py-5"
+                  className="bg-[#292B27] border border-[#353734] rounded-2xl px-4 sm:px-6 py-4 sm:py-5"
                 >
                   <button
                     type="button"
@@ -568,7 +508,7 @@ export function CourseDetailPage({
       {/* Bottom Vibrant Lime Banner */}
       <DraftReveal>
         <section>
-          <div className="relative overflow-hidden bg-[#D4FF3A] text-[#222320] rounded-3xl p-8 md:p-14 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+          <div className="relative overflow-hidden bg-[#D4FF3A] text-[#222320] rounded-2xl sm:rounded-3xl p-6 sm:p-8 md:p-14 flex flex-col lg:flex-row lg:items-center justify-between gap-6 sm:gap-8">
             <SurfaceDitherPattern variant="lime" />
             <div className="relative z-10 max-w-xl">
               <p className="text-xs font-mono text-[#222320]/80 font-medium mb-2 tabular-nums">
@@ -578,7 +518,7 @@ export function CourseDetailPage({
                 Leave with a real architectural deliverable.
               </h2>
             </div>
-            <div className="relative z-10">
+            <div className="relative z-10 w-full lg:w-auto">
               <DynamicCourseCta
                 course={course}
                 variant="limeBanner"

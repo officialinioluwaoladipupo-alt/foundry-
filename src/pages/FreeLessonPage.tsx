@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Check, Copy, Download, Play } from 'lucide-react';
 import { motion } from 'motion/react';
+import { STUDIO_IMAGES } from '../assets/studioAssets';
 import { SurfaceDitherPattern } from '../components/DitherBackdrop';
 import { DynamicCourseCta } from '../components/DynamicCourseCta';
 import {
@@ -117,10 +118,10 @@ export function FreeLessonPage({
   // PAGE 4A: /lessons HUB INDEX
   if (mode === 'index') {
     return (
-      <div className="max-w-[1200px] mx-auto px-6 py-12 md:py-20">
-        <HeroEntrance className="max-w-3xl pb-12">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 md:py-20">
+        <HeroEntrance className="max-w-3xl pb-8 sm:pb-12">
           <p className="text-xs font-mono text-[#D4FF3A] mb-3">Free Lessons</p>
-          <h1 className="font-display text-4xl md:text-5xl font-bold tracking-tight text-white [text-wrap:balance] mb-4">
+          <h1 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-white [text-wrap:balance] mb-4">
             Free practical lessons for architects who build.
           </h1>
           <p className="text-base md:text-lg text-[#A2A6A0] leading-relaxed">
@@ -135,20 +136,20 @@ export function FreeLessonPage({
               <motion.article
                 whileHover={{ y: -3 }}
                 transition={{ duration: 0.18, ease: EASE_ARCHITECTURAL }}
-                className="bg-[#292B27] border border-[#353734] hover:border-[#D4FF3A]/45 transition-colors rounded-3xl overflow-hidden flex flex-col justify-between h-full"
+                className="bg-[#292B27] border border-[#353734] hover:border-[#D4FF3A]/45 transition-colors rounded-2xl sm:rounded-3xl overflow-hidden flex flex-col justify-between h-full"
               >
                 <div>
                   <img
-                    src="/src/assets/images/lesson_slop_comparison_1796278182741.jpg"
+                    src={STUDIO_IMAGES.lessonSlopComparison}
                     alt={course.free_lesson.title}
                     referrerPolicy="no-referrer"
                     className="w-full aspect-[16/9] object-cover border-b border-[#353734]"
                   />
-                  <div className="p-7">
+                  <div className="p-5 sm:p-7">
                     <p className="text-xs font-mono text-[#D4FF3A] mb-2">
                       From: {course.title} · {course.free_lesson.duration}
                     </p>
-                    <h2 className="font-display text-2xl font-bold text-white mb-3">
+                    <h2 className="font-display text-xl sm:text-2xl font-bold text-white mb-3">
                       {course.free_lesson.title}
                     </h2>
                     <p className="text-sm text-[#A2A6A0] leading-relaxed">
@@ -156,19 +157,19 @@ export function FreeLessonPage({
                     </p>
                   </div>
                 </div>
-                <div className="px-7 pb-7 pt-2 flex items-center justify-between gap-4">
+                <div className="px-5 sm:px-7 pb-6 sm:pb-7 pt-2 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
                   <button
                     type="button"
                     onClick={() => onNavigate('lesson', { lessonSlug: course.free_lesson.slug })}
-                    className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 min-h-[44px] text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
                   >
-                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <Play className="w-3.5 h-3.5 fill-current shrink-0" />
                     <span>Watch Lesson →</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => onNavigate('course', { courseSlug: course.slug })}
-                    className="text-xs font-medium text-[#DFE2E2] hover:text-[#D4FF3A] cursor-pointer"
+                    className="text-xs font-medium text-[#DFE2E2] hover:text-[#D4FF3A] py-1 cursor-pointer"
                   >
                     View Course
                   </button>
@@ -187,9 +188,9 @@ export function FreeLessonPage({
   const isAiSlopLesson = lesson.slug === 'spot-and-fix-ai-slop';
 
   return (
-    <div className="max-w-[1200px] mx-auto px-6 py-12 md:py-16">
+    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 md:py-16">
       {/* Breadcrumb */}
-      <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#A2A6A0] mb-8">
+      <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#A2A6A0] mb-6 sm:mb-8">
         <button
           type="button"
           onClick={() => onNavigate('lessons')}
@@ -201,14 +202,14 @@ export function FreeLessonPage({
         <button
           type="button"
           onClick={() => onNavigate('course', { courseSlug: parentCourse.slug })}
-          className="hover:text-[#D4FF3A] transition-colors cursor-pointer"
+          className="hover:text-[#D4FF3A] transition-colors cursor-pointer text-left"
         >
           {parentCourse.title}
         </button>
       </div>
 
       {/* Header */}
-      <HeroEntrance className="max-w-3xl mb-12">
+      <HeroEntrance className="max-w-3xl mb-10 sm:mb-12">
         <p className="text-xs font-mono text-[#D4FF3A] mb-3">
           {lesson.badge} · {lesson.duration}
         </p>
@@ -223,25 +224,25 @@ export function FreeLessonPage({
             href={lesson.checklist_download_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-all duration-150 hover:-translate-y-0.5 whitespace-nowrap"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-all duration-150 hover:-translate-y-0.5 whitespace-normal sm:whitespace-nowrap"
           >
-            <Download className="w-4 h-4" />
+            <Download className="w-4 h-4 shrink-0" />
             <span>Download Checklist ↓</span>
           </a>
         ) : isAiSlopLesson ? (
           <button
             type="button"
             onClick={downloadAiSlopChecklist}
-            className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-all duration-150 hover:-translate-y-0.5 cursor-pointer whitespace-nowrap"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-all duration-150 hover:-translate-y-0.5 cursor-pointer whitespace-normal sm:whitespace-nowrap"
           >
-            <Download className="w-4 h-4" />
+            <Download className="w-4 h-4 shrink-0" />
             <span>Download Checklist ↓</span>
           </button>
         ) : null}
       </HeroEntrance>
 
       {/* Video Player or Interactive Teardown */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-16">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-12 sm:mb-16">
         <div
           className={`${
             isAiSlopLesson ? 'lg:col-span-8' : 'lg:col-span-12'
@@ -260,12 +261,12 @@ export function FreeLessonPage({
           ) : (
             <div className="relative">
               <img
-                src="/src/assets/images/lesson_slop_comparison_1796278182741.jpg"
+                src={STUDIO_IMAGES.lessonSlopComparison}
                 alt={lesson.title}
                 referrerPolicy="no-referrer"
                 className="w-full aspect-[16/9] object-cover"
               />
-              <div className="bg-gradient-to-t from-[#222320] via-[#222320]/85 to-transparent p-6 md:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div className="bg-gradient-to-t from-[#222320] via-[#222320]/85 to-transparent p-4 sm:p-6 md:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
                   {isAiSlopLesson ? (
                     <>
@@ -361,7 +362,7 @@ export function FreeLessonPage({
 
       {/* Copy-Paste Resource */}
       {lesson.copy_paste_resource?.content && (
-        <section className="bg-[#292B27] border border-[#353734] rounded-2xl p-7 md:p-9 mb-16">
+        <section className="bg-[#292B27] border border-[#353734] rounded-2xl p-5 sm:p-7 md:p-9 mb-12 sm:mb-16">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
             <div>
               <p className="text-xs font-mono text-[#D4FF3A] mb-1">Copy-Paste Resource</p>
@@ -378,7 +379,7 @@ export function FreeLessonPage({
               <span>{copiedPrompt ? 'Copied to clipboard' : 'Copy prompt'}</span>
             </button>
           </div>
-          <pre className="bg-[#222320] border border-[#353734] rounded-xl p-5 text-xs md:text-sm font-mono text-[#DFE2E2] whitespace-pre-wrap leading-relaxed overflow-x-auto">
+          <pre className="bg-[#222320] border border-[#353734] rounded-xl p-4 sm:p-5 text-xs md:text-sm font-mono text-[#DFE2E2] whitespace-pre-wrap break-words leading-relaxed overflow-x-auto">
             {lesson.copy_paste_resource.content}
           </pre>
         </section>
@@ -387,7 +388,7 @@ export function FreeLessonPage({
       {/* Interactive Comparison & Audit Checklist for the AI Slop Lesson */}
       {isAiSlopLesson && (
         <>
-          <section className="mb-16">
+          <section className="mb-12 sm:mb-16">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
               <div>
                 <p className="text-xs font-mono text-[#D4FF3A] mb-2">Interactive comparison</p>
@@ -396,7 +397,7 @@ export function FreeLessonPage({
                 </h2>
               </div>
 
-              <div className="inline-flex items-center gap-1 p-1 bg-[#292B27] border border-[#353734] rounded-xl self-start">
+              <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 bg-[#292B27] border border-[#353734] rounded-xl w-full sm:w-auto self-start">
                 {([
                   { id: 'side-by-side', label: 'Side by side' },
                   { id: 'before', label: 'Generic AI draft' },
@@ -406,7 +407,7 @@ export function FreeLessonPage({
                     key={tab.id}
                     type="button"
                     onClick={() => setViewMode(tab.id)}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-2 sm:px-3 py-2 sm:py-1.5 text-[11px] sm:text-xs font-medium rounded-lg transition-colors cursor-pointer text-center whitespace-normal sm:whitespace-nowrap ${
                       viewMode === tab.id
                         ? 'bg-[#D4FF3A] text-[#222320] font-semibold'
                         : 'text-[#A2A6A0] hover:text-white'
@@ -495,7 +496,7 @@ export function FreeLessonPage({
             </div>
           </section>
 
-          <section className="bg-[#292B27] border border-[#353734] rounded-2xl p-8 md:p-10 mb-14">
+          <section className="bg-[#292B27] border border-[#353734] rounded-2xl p-5 sm:p-8 md:p-10 mb-10 sm:mb-14">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-6 border-b border-[#353734]">
               <div>
                 <p className="text-xs font-mono text-[#D4FF3A] mb-1 tabular-nums">
@@ -553,7 +554,7 @@ export function FreeLessonPage({
 
       {/* Parent Course Conversion Banner */}
       <DraftReveal>
-        <section className="relative overflow-hidden bg-[#D4FF3A] text-[#222320] rounded-3xl p-8 md:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+        <section className="relative overflow-hidden bg-[#D4FF3A] text-[#222320] rounded-2xl sm:rounded-3xl p-6 sm:p-8 md:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-6 sm:gap-8">
           <SurfaceDitherPattern variant="lime" />
           <div className="relative z-10 max-w-xl">
             <p className="text-xs font-mono text-[#222320]/80 font-medium mb-2">
@@ -564,7 +565,7 @@ export function FreeLessonPage({
             </h2>
             <p className="text-sm md:text-base text-[#222320]/85">{parentCourse.subtitle}</p>
           </div>
-          <div className="relative z-10 shrink-0">
+          <div className="relative z-10 w-full lg:w-auto shrink-0">
             <DynamicCourseCta
               course={parentCourse}
               variant="limeBanner"

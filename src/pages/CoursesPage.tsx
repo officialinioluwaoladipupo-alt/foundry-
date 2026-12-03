@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { motion } from 'motion/react';
+import { resolveCourseCoverImage } from '../assets/studioAssets';
 import { DynamicCourseCta } from '../components/DynamicCourseCta';
 import {
   DraftStagger,
@@ -18,20 +19,6 @@ interface CoursesPageProps {
   ) => void;
   onWaitlist: (courseId: string) => void;
   onEnroll: (courseId: string) => void;
-}
-
-const COURSE_IMAGES = [
-  '/src/assets/images/course_portfolio_showcase_1796278183056.jpg',
-  '/src/assets/images/lesson_slop_comparison_1796278182741.jpg',
-  '/src/assets/images/community_crit_session_1796278182033.jpg',
-];
-
-function resolveCourseImage(coverUrl: string | undefined, idx: number): string {
-  const trimmed = (coverUrl || '').trim();
-  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/')) {
-    return trimmed;
-  }
-  return COURSE_IMAGES[idx % COURSE_IMAGES.length];
 }
 
 function getDirectoryStatusLabel(course: CourseDocument): string {
@@ -53,11 +40,11 @@ export function CoursesPage({ onNavigate, onWaitlist, onEnroll }: CoursesPagePro
   );
 
   return (
-    <div className="max-w-[1200px] mx-auto px-6 py-12 md:py-20">
+    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 md:py-20">
       {/* Header */}
-      <HeroEntrance className="max-w-3xl pb-12">
+      <HeroEntrance className="max-w-3xl pb-8 sm:pb-12">
         <p className="text-xs font-mono text-[#D4FF3A] mb-3">Courses Directory</p>
-        <h1 className="font-display text-4xl md:text-5xl font-bold tracking-tight text-white [text-wrap:balance] mb-4">
+        <h1 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-white [text-wrap:balance] mb-4">
           Digital skills with a required build.
         </h1>
         <p className="text-base md:text-lg text-[#A2A6A0] leading-relaxed">
@@ -71,14 +58,14 @@ export function CoursesPage({ onNavigate, onWaitlist, onEnroll }: CoursesPagePro
         {orderedCourses.map((course, idx) => {
           const statusLabel = getDirectoryStatusLabel(course);
           const isHighlighted = course.status === 'early_bird' || course.status === 'standard';
-          const imgSrc = resolveCourseImage(course.cover_image_url, idx);
+          const imgSrc = resolveCourseCoverImage(course.cover_image_url, idx);
 
           return (
             <DraftStaggerItem key={course.id}>
               <motion.article
                 whileHover={{ y: -3 }}
                 transition={{ duration: 0.18, ease: EASE_ARCHITECTURAL }}
-                className={`bg-[#292B27] rounded-3xl p-6 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center border transition-colors ${
+                className={`bg-[#292B27] rounded-2xl sm:rounded-3xl p-5 sm:p-6 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 md:gap-8 items-center border transition-colors ${
                   isHighlighted
                     ? 'border-[#D4FF3A]/55 hover:border-[#D4FF3A]'
                     : 'border-[#353734] hover:border-[#52554E]'
@@ -111,13 +98,12 @@ export function CoursesPage({ onNavigate, onWaitlist, onEnroll }: CoursesPagePro
 
                   {course.pricing.is_announced && (
                     <p className="text-sm font-mono text-[#A2A6A0] tabular-nums">
-                      {course.pricing.ngn_early_bird} Early-Bird / {course.pricing.ngn_standard}{' '}
-                      Standard ({course.pricing.usd_standard} International)
+                      {course.pricing.ngn_standard} Standard ({course.pricing.usd_standard} International)
                     </p>
                   )}
                 </div>
 
-                <div className="pt-4 border-t border-[#353734] flex flex-wrap items-center justify-between gap-4">
+                <div className="pt-4 border-t border-[#353734] flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center justify-between gap-3 sm:gap-4">
                   <DynamicCourseCta
                     course={course}
                     variant="card"
@@ -131,7 +117,7 @@ export function CoursesPage({ onNavigate, onWaitlist, onEnroll }: CoursesPagePro
                     <button
                       type="button"
                       onClick={() => onNavigate('course', { courseSlug: course.slug })}
-                      className="text-sm font-medium text-[#DFE2E2] hover:text-[#D4FF3A] transition-colors cursor-pointer whitespace-nowrap"
+                      className="text-sm font-medium text-[#DFE2E2] hover:text-[#D4FF3A] transition-colors cursor-pointer py-1 whitespace-nowrap"
                     >
                       View Syllabus →
                     </button>

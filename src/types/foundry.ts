@@ -63,6 +63,31 @@ export interface CourseFreeLesson {
   checklist_download_url?: string;
 }
 
+export type AccessCodeTierType =
+  | 'early_bird_full'
+  | 'standard_installment'
+  | 'early_bird_installment';
+
+export interface AccessCodeDocument {
+  id: string;
+  code: string;
+  courseId: string;
+  cohortId: string;
+  tierType: AccessCodeTierType;
+  isWaitlisted: boolean;
+  paymentPlan: 'full' | 'installment';
+  amountLabel: string;
+  balanceLabel?: string;
+  balanceKobo?: number;
+  amountKobo: number;
+  maxUses: number;
+  usedCount: number;
+  active: boolean;
+  paystackFallbackUrl?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export interface CoursePricing {
   is_announced: boolean;
   ngn_early_bird: string;
@@ -71,6 +96,7 @@ export interface CoursePricing {
   ngn_balance: string;
   usd_standard: string;
   show_installments: boolean;
+  prefer_static_links?: boolean;
   waitlist_url: string;
   paystack_early_url: string;
   paystack_standard_url: string;
@@ -102,6 +128,7 @@ export interface CourseDocument {
   has_detail_page: boolean;
   published: boolean;
   cover_image_url?: string;
+  sealed_group_link?: string;
 
   // Dynamic State & Cohort Metadata
   status: CourseStatus;
@@ -205,6 +232,14 @@ export interface Enrollment {
   courseId: string;
   tierId: string;
   tierName: string;
+  tierType?:
+    | 'standard_full'
+    | 'early_bird_full'
+    | 'standard_installment'
+    | 'early_bird_installment'
+    | 'paystack';
+  isWaitlisted?: boolean;
+  accessCodeUsed?: string;
   name: string;
   email: string;
   whatsapp: string;
@@ -213,6 +248,9 @@ export interface Enrollment {
   projectsReady: string;
   paymentPlan: 'full' | 'installment';
   paymentStatus: 'confirmed' | 'deposit_paid';
+  installmentStage?: 'full' | 'deposit' | 'balance';
+  parentReference?: string;
+  balanceRemaining?: string;
   paymentReference?: string;
   amountPaid?: string;
   acceptedTerms: boolean;
@@ -287,51 +325,35 @@ export function getDynamicCtaCopy(course: CourseDocument): DynamicCtaCopy {
         secondaryLabel: 'Watch Free Lesson →',
         secondaryRoute: 'lesson',
         secondaryExternalUrl: '',
-        microCopy: `Cohort ${cohortNum} runs ${course.date_range}. Join the waitlist for early-bird access (${course.pricing.ngn_early_bird}) and the free mini-lesson.`,
+        microCopy: `Cohort ${cohortNum} runs ${course.date_range}. Join the waitlist for priority early-bird access and the free mini-lesson.`,
       };
     case 'early_bird':
-      return {
-        navLabel: `Enroll in Cohort ${cohortNum}`,
-        primaryLabel: `Reserve Early-Bird Seat — ${course.pricing.ngn_early_bird}`,
-        primaryActionType: 'enroll_early',
-        primaryExternalUrl: course.pricing.paystack_early_url,
-        secondaryLabel: `Standard Seat — ${course.pricing.ngn_standard}`,
-        secondaryRoute: 'paystack_standard',
-        secondaryExternalUrl: course.pricing.paystack_standard_url,
-        internationalLabel: `Outside Nigeria? Gumroad (${course.pricing.usd_standard})`,
-        internationalUrl: course.pricing.gumroad_url,
-        microCopy: `Capped at ${course.seat_cap} students. Early-bird pricing closes once the first ${course.early_bird_limit} seats are claimed.`,
-      };
     case 'standard':
       return {
         navLabel: `Enroll in Cohort ${cohortNum}`,
         primaryLabel: `Reserve Cohort ${cohortNum} Seat — ${course.pricing.ngn_standard}`,
-        primaryActionType: 'enroll_standard',
-        primaryExternalUrl: course.pricing.paystack_standard_url,
-        secondaryLabel: course.pricing.show_installments
-          ? `Pay ${course.pricing.ngn_deposit} Deposit`
-          : 'Watch Free Lesson →',
-        secondaryRoute: course.pricing.show_installments ? 'paystack_deposit' : 'lesson',
-        secondaryExternalUrl: course.pricing.show_installments
-          ? course.pricing.paystack_deposit_url
-          : '',
+        primaryActionType: course.status === 'early_bird' ? 'enroll_early' : 'enroll_standard',
+        primaryExternalUrl: '',
+        secondaryLabel: 'Watch Free Lesson →',
+        secondaryRoute: 'lesson',
+        secondaryExternalUrl: '',
         internationalLabel: `Outside Nigeria? Gumroad (${course.pricing.usd_standard})`,
         internationalUrl: course.pricing.gumroad_url,
-        microCopy: `Early-bird seats are filled. Standard enrollment is open (capped at ${course.seat_cap} students total).`,
+        microCopy: `Capped at ${course.seat_cap} students. Have a waitlist or installment code? Enter it during checkout.`,
       };
     case 'self_paced':
       return {
         navLabel: 'Get Instant Access',
         primaryLabel: `Enroll Now — ${course.pricing.ngn_standard}`,
         primaryActionType: 'self_paced',
-        primaryExternalUrl: course.pricing.paystack_standard_url,
+        primaryExternalUrl: '',
         secondaryLabel: 'Watch Free Lesson →',
         secondaryRoute: 'lesson',
         secondaryExternalUrl: '',
         internationalLabel: `Outside Nigeria? Gumroad (${course.pricing.usd_standard})`,
         internationalUrl: course.pricing.gumroad_url,
         microCopy:
-          'Self-paced edition. Lifetime access to all recorded sessions, prompts, and checklists.',
+          'Self-paced edition. Lifetime access to recordings and templates—enter a course code at checkout if you have one.',
       };
     case 'closed':
       return {

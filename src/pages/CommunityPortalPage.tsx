@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
+import { STUDIO_IMAGES } from '../assets/studioAssets';
 import { StudioImage } from '../components/StudioImage';
 import { useFoundry } from '../context/FoundryContext';
 import type { AppRoute, PolicySection } from '../components/Layout';
@@ -110,9 +111,9 @@ export function CommunityPortalPage({ onNavigate }: CommunityPortalPageProps) {
     'w-full px-3.5 py-2.5 text-sm rounded-xl border border-[#353734] bg-[#222320] text-[#DFE2E2] placeholder:text-[#7A7E78] focus:border-[#D4FF3A] focus:outline-none';
 
   return (
-    <div className="max-w-[1200px] mx-auto px-6 py-12 md:py-16">
+    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 md:py-16">
       {/* Public Community Intro */}
-      <section className="bg-[#292B27] border border-[#353734] rounded-3xl p-6 md:p-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch mb-12">
+      <section className="bg-[#292B27] border border-[#353734] rounded-2xl sm:rounded-3xl p-5 sm:p-6 md:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 md:gap-10 items-stretch mb-10 sm:mb-12">
         <div className="lg:col-span-6 flex flex-col justify-center">
           <p className="text-xs font-mono text-[#D4FF3A] mb-3">
             Foundry Community · Free Peer Space
@@ -137,7 +138,7 @@ export function CommunityPortalPage({ onNavigate }: CommunityPortalPageProps) {
                 href={siteSettings.community_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors whitespace-nowrap"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors whitespace-normal sm:whitespace-nowrap text-center"
               >
                 <span>Join the Free Community →</span>
               </a>
@@ -158,7 +159,7 @@ export function CommunityPortalPage({ onNavigate }: CommunityPortalPageProps) {
 
         <div className="lg:col-span-6">
           <StudioImage
-            src="/src/assets/images/community_crit_session_1796278182033.jpg"
+            src={STUDIO_IMAGES.communityCritSession}
             alt="Foundry by IVO cohort studio critique table"
             aspectClass="aspect-[16/9] lg:aspect-auto lg:h-full rounded-2xl"
           />
@@ -180,7 +181,7 @@ export function CommunityPortalPage({ onNavigate }: CommunityPortalPageProps) {
               aria-label="Select course tracker"
               value={activeCourse.id}
               onChange={(e) => setSelectedCourseId(e.target.value)}
-              className="px-3.5 py-2 text-xs font-medium rounded-xl border border-[#353734] bg-[#292B27] text-[#DFE2E2] focus:border-[#D4FF3A] focus:outline-none self-start sm:self-auto"
+              className="w-full sm:w-auto px-3.5 py-2.5 text-xs font-medium rounded-xl border border-[#353734] bg-[#292B27] text-[#DFE2E2] focus:border-[#D4FF3A] focus:outline-none self-start sm:self-auto"
             >
               {publishedCourses.map((course) => (
                 <option key={course.id} value={course.id}>
@@ -191,8 +192,8 @@ export function CommunityPortalPage({ onNavigate }: CommunityPortalPageProps) {
           )}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-8 bg-[#292B27] border border-[#353734] rounded-2xl p-6 md:p-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8">
+          <div className="lg:col-span-8 bg-[#292B27] border border-[#353734] rounded-2xl p-5 sm:p-6 md:p-8">
             <div className="pb-6 mb-6 border-b border-[#353734] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-mono text-[#A2A6A0] tabular-nums">

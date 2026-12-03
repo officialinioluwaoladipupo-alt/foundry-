@@ -24,6 +24,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
   where,
   writeBatch,
   type Unsubscribe,
@@ -37,6 +38,7 @@ import {
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   ADMIN_EMAILS,
+  type AccessCodeDocument,
   type Cohort,
   type CohortPrivate,
   type CourseDocument,
@@ -64,6 +66,14 @@ interface EnrollmentFormInput {
   courseId: string;
   tierId: string;
   tierName: string;
+  tierType?:
+    | 'standard_full'
+    | 'early_bird_full'
+    | 'standard_installment'
+    | 'early_bird_installment'
+    | 'paystack';
+  isWaitlisted?: boolean;
+  accessCodeUsed?: string;
   name: string;
   email: string;
   whatsapp: string;
@@ -71,6 +81,10 @@ interface EnrollmentFormInput {
   schoolOrStudio: string;
   projectsReady: string;
   paymentPlan: 'full' | 'installment';
+  paymentStatus?: 'confirmed' | 'deposit_paid';
+  installmentStage?: 'full' | 'deposit' | 'balance';
+  parentReference?: string;
+  balanceRemaining?: string;
   paymentReference?: string;
   amountPaid?: string;
   acceptedTerms: boolean;
@@ -80,6 +94,7 @@ interface FoundryContextValue {
   user: User | null;
   authReady: boolean;
   isAdmin: boolean;
+  adminDataReady: boolean;
   isFirestoreSeeded: boolean;
   siteSettings: SiteSettings;
   courses: CourseDocument[];
@@ -90,6 +105,7 @@ interface FoundryContextValue {
   userWaitlists: WaitlistEntry[];
   adminWaitlists: WaitlistEntry[];
   adminEnrollments: Enrollment[];
+  adminAccessCodes: AccessCodeDocument[];
   memberProgress: MemberProgress | null;
   cohortPrivate: CohortPrivate | null;
   loadingCatalog: boolean;
@@ -97,6 +113,7 @@ interface FoundryContextValue {
   signOutUser: () => Promise<void>;
   submitWaitlist: (input: WaitlistFormInput) => Promise<void>;
   submitEnrollment: (input: EnrollmentFormInput) => Promise<void>;
+  settleInstallmentEnrollment: (depositDocId: string) => Promise<void>;
   toggleOnboardingStep: (cohortId: string, stepId: string) => Promise<void>;
   toggleDayComplete: (cohortId: string, day: number) => Promise<void>;
   updateLiveSiteUrl: (cohortId: string, url: string) => Promise<void>;
@@ -104,6 +121,8 @@ interface FoundryContextValue {
   updateSiteSettings: (settings: SiteSettings) => Promise<void>;
   saveCourseDocument: (course: CourseDocument) => Promise<string>;
   deleteCourseDocument: (courseId: string) => Promise<void>;
+  saveAccessCode: (accessCode: Omit<AccessCodeDocument, 'createdAt' | 'updatedAt'>, isNew?: boolean) => Promise<void>;
+  deleteAccessCode: (codeId: string) => Promise<void>;
   updateCohort: (cohort: Cohort) => Promise<void>;
   updateCohortPrivate: (priv: CohortPrivate) => Promise<void>;
 }
@@ -140,6 +159,7 @@ function normalizeCourse(raw: Partial<CourseDocument>): CourseDocument | null {
       typeof raw.has_detail_page === 'boolean' ? raw.has_detail_page : fallback.has_detail_page,
     published: typeof raw.published === 'boolean' ? raw.published : true,
     cover_image_url: typeof raw.cover_image_url === 'string' ? raw.cover_image_url : '',
+    sealed_group_link: typeof raw.sealed_group_link === 'string' ? raw.sealed_group_link : '',
     status: validStatus,
     delivery_mode:
       raw.delivery_mode === 'self_paced' || raw.delivery_mode === 'live_cohort'
@@ -195,6 +215,9 @@ export function FoundryProvider({ children }: { children: React.ReactNode }) {
   const [userWaitlists, setUserWaitlists] = useState<WaitlistEntry[]>([]);
   const [adminWaitlists, setAdminWaitlists] = useState<WaitlistEntry[]>([]);
   const [adminEnrollments, setAdminEnrollments] = useState<Enrollment[]>([]);
+  const [adminAccessCodes, setAdminAccessCodes] = useState<AccessCodeDocument[]>([]);
+  const [adminEnrollmentsLoaded, setAdminEnrollmentsLoaded] = useState(false);
+  const [adminCodesLoaded, setAdminCodesLoaded] = useState(false);
   const [memberProgress, setMemberProgress] = useState<MemberProgress | null>(null);
   const [cohortPrivate, setCohortPrivate] = useState<CohortPrivate | null>(null);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
@@ -326,6 +349,9 @@ export function FoundryProvider({ children }: { children: React.ReactNode }) {
       setUserWaitlists([]);
       setAdminWaitlists([]);
       setAdminEnrollments([]);
+      setAdminAccessCodes([]);
+      setAdminEnrollmentsLoaded(false);
+      setAdminCodesLoaded(false);
       setMemberProgress(null);
       setCohortPrivate(null);
       return;
@@ -408,10 +434,26 @@ export function FoundryProvider({ children }: { children: React.ReactNode }) {
           collection(db, 'enrollments'),
           (snap) => {
             setAdminEnrollments(snap.docs.map((d) => ({ ...(d.data() as Enrollment), id: d.id })));
+            setAdminEnrollmentsLoaded(true);
           },
           (err) => handleFirestoreError(err, OperationType.LIST, 'enrollments/admin')
         )
       );
+      unsubs.push(
+        onSnapshot(
+          collection(db, 'accessCodes'),
+          (snap) => {
+            setAdminAccessCodes(
+              snap.docs.map((d) => ({ ...(d.data() as AccessCodeDocument), id: d.id }))
+            );
+            setAdminCodesLoaded(true);
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'accessCodes/admin')
+        )
+      );
+    } else {
+      setAdminEnrollmentsLoaded(false);
+      setAdminCodesLoaded(false);
     }
 
     return () => {
@@ -506,6 +548,12 @@ export function FoundryProvider({ children }: { children: React.ReactNode }) {
           ? `enr_paystack_${input.paymentReference}`
           : `enr_${guestId}_${input.cohortId}_${Date.now()}`)
     );
+    const resolvedStage =
+      input.installmentStage || (input.paymentPlan === 'installment' ? 'deposit' : 'full');
+    const resolvedStatus =
+      input.paymentStatus ||
+      (resolvedStage === 'balance' || input.paymentPlan === 'full' ? 'confirmed' : 'deposit_paid');
+
     const payload: Record<string, unknown> = {
       userId: guestId,
       cohortId: clamp(input.cohortId, 64),
@@ -519,10 +567,26 @@ export function FoundryProvider({ children }: { children: React.ReactNode }) {
       schoolOrStudio: clamp(input.schoolOrStudio || 'Paystack Checkout', 120),
       projectsReady: clamp(input.projectsReady || '3', 30),
       paymentPlan: input.paymentPlan,
-      paymentStatus: input.paymentPlan === 'full' ? 'confirmed' : 'deposit_paid',
+      paymentStatus: resolvedStatus,
+      installmentStage: resolvedStage,
       acceptedTerms: true,
       createdAt: serverTimestamp(),
     };
+    if (input.tierType) {
+      payload.tierType = input.tierType;
+    }
+    if (typeof input.isWaitlisted === 'boolean') {
+      payload.isWaitlisted = input.isWaitlisted;
+    }
+    if (input.accessCodeUsed) {
+      payload.accessCodeUsed = clamp(input.accessCodeUsed, 64);
+    }
+    if (input.parentReference) {
+      payload.parentReference = clamp(input.parentReference, 100);
+    }
+    if (input.balanceRemaining) {
+      payload.balanceRemaining = clamp(input.balanceRemaining, 40);
+    }
     if (input.paymentReference) {
       payload.paymentReference = clamp(input.paymentReference, 100);
     }
@@ -534,6 +598,19 @@ export function FoundryProvider({ children }: { children: React.ReactNode }) {
       await setDoc(doc(db, 'enrollments', enrollmentId), payload);
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `enrollments/${enrollmentId}`);
+    }
+  }, []);
+
+  const settleInstallmentEnrollment = useCallback(async (depositDocId: string) => {
+    const safeId = sanitizeId(depositDocId);
+    if (!safeId) return;
+    try {
+      await updateDoc(doc(db, 'enrollments', safeId), {
+        paymentStatus: 'confirmed',
+        balanceRemaining: '₦0 (Settled)',
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `enrollments/${safeId}`);
     }
   }, []);
 
@@ -651,6 +728,7 @@ export function FoundryProvider({ children }: { children: React.ReactNode }) {
         has_detail_page: Boolean(course.has_detail_page),
         published: Boolean(course.published),
         cover_image_url: clamp(course.cover_image_url || '', 400),
+        sealed_group_link: clamp(course.sealed_group_link || '', 600),
         status: course.status,
         delivery_mode: course.delivery_mode,
         cohort_number: course.cohort_number === null ? null : Number(course.cohort_number),
@@ -695,6 +773,56 @@ export function FoundryProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const saveAccessCode = useCallback(
+    async (accessCode: Omit<AccessCodeDocument, 'createdAt' | 'updatedAt'>, isNew?: boolean) => {
+      const safeCode = accessCode.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 40);
+      if (safeCode.length < 4) {
+        throw new Error('Access code must be at least 4 uppercase letters or numbers.');
+      }
+      const ref = doc(db, 'accessCodes', safeCode);
+      const existingMatch = adminAccessCodes.find((item) => item.id === safeCode);
+      const payload: Record<string, unknown> = {
+        id: safeCode,
+        code: safeCode,
+        courseId: sanitizeId(accessCode.courseId),
+        cohortId: sanitizeId(accessCode.cohortId),
+        tierType: accessCode.tierType,
+        isWaitlisted: Boolean(accessCode.isWaitlisted),
+        paymentPlan: accessCode.paymentPlan,
+        amountLabel: clamp(accessCode.amountLabel, 40),
+        balanceLabel: clamp(accessCode.balanceLabel || '', 40),
+        balanceKobo: Math.max(0, Math.round(Number(accessCode.balanceKobo) || 0)),
+        amountKobo: Math.max(100, Math.round(Number(accessCode.amountKobo) || 0)),
+        maxUses: Math.max(0, Math.round(Number(accessCode.maxUses) || 0)),
+        usedCount: Math.max(0, Math.round(Number(accessCode.usedCount) || 0)),
+        active: Boolean(accessCode.active),
+        paystackFallbackUrl: clamp(accessCode.paystackFallbackUrl || '', 300),
+        updatedAt: serverTimestamp(),
+      };
+      if (isNew || !existingMatch?.createdAt) {
+        payload.createdAt = serverTimestamp();
+      } else {
+        payload.createdAt = existingMatch.createdAt;
+      }
+
+      try {
+        await setDoc(ref, payload);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `accessCodes/${safeCode}`);
+      }
+    },
+    [adminAccessCodes]
+  );
+
+  const deleteAccessCode = useCallback(async (codeId: string) => {
+    const safeCode = codeId.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 40);
+    try {
+      await deleteDoc(doc(db, 'accessCodes', safeCode));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `accessCodes/${safeCode}`);
+    }
+  }, []);
+
   const updateCohort = useCallback(async (cohort: Cohort) => {
     try {
       await setDoc(doc(db, 'cohorts', cohort.id), {
@@ -727,10 +855,13 @@ export function FoundryProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const adminDataReady = Boolean(user && isAdmin && adminEnrollmentsLoaded && adminCodesLoaded);
+
   const value: FoundryContextValue = {
     user,
     authReady,
     isAdmin,
+    adminDataReady,
     isFirestoreSeeded,
     siteSettings,
     courses,
@@ -741,6 +872,7 @@ export function FoundryProvider({ children }: { children: React.ReactNode }) {
     userWaitlists,
     adminWaitlists,
     adminEnrollments,
+    adminAccessCodes,
     memberProgress,
     cohortPrivate,
     loadingCatalog,
@@ -748,6 +880,7 @@ export function FoundryProvider({ children }: { children: React.ReactNode }) {
     signOutUser,
     submitWaitlist,
     submitEnrollment,
+    settleInstallmentEnrollment,
     toggleOnboardingStep,
     toggleDayComplete,
     updateLiveSiteUrl,
@@ -755,6 +888,8 @@ export function FoundryProvider({ children }: { children: React.ReactNode }) {
     updateSiteSettings,
     saveCourseDocument,
     deleteCourseDocument,
+    saveAccessCode,
+    deleteAccessCode,
     updateCohort,
     updateCohortPrivate,
   };

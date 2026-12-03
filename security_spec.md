@@ -7,6 +7,7 @@
 4. **PII Isolation**: `waitlistEntries`, `enrollments`, and `users` contain email/WhatsApp PII and are strictly unreadable (`get`/`list`) by non-owners unless `isAdmin()`.
 5. **Atomic Reply Counting**: Creating a reply in `communityPosts/{postId}/replies/{replyId}` must atomically increment `replyCount` by `1` on the parent post (`getAfter`) and match the parent's `visibility`.
 6. **Temporal Integrity & Strict Allowlists**: All `createdAt`/`updatedAt` timestamps must equal `request.time`. All document writes must pass strict `keys().hasAll(...)` / `keys().hasOnly(...)` on create and `affectedKeys().hasOnly(...)` on update.
+7. **Installment Balance Integrity**: `enrollments` updates (`paymentStatus` transitions from `'deposit_paid'` to `'confirmed'`) are restricted to verified admins only; non-admins cannot tamper with `installmentStage`, `parentReference`, or `balanceRemaining`.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads
 1. **Shadow Role Escalation (`users`)**: `{ "uid": "<uid>", "displayName": "Attacker", "email": "a@b.com", "role": "admin", "createdAt": "<ts>", "updatedAt": "<ts>" }` -> `PERMISSION_DENIED` (only `'member'` allowed).

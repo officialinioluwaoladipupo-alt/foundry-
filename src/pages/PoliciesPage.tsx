@@ -14,19 +14,19 @@ export function PoliciesPage({ activeSection, onSelectSection }: PoliciesPagePro
   ];
 
   return (
-    <div className="max-w-[960px] mx-auto px-6 py-12 md:py-20">
+    <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-10 md:py-20">
       <p className="text-xs font-mono text-[#D4FF3A] mb-3">Foundry by IVO · Legal &amp; Conduct</p>
-      <h1 className="font-display text-3xl md:text-4xl font-bold tracking-tight text-white mb-8">
+      <h1 className="font-display text-3xl md:text-4xl font-bold tracking-tight text-white mb-6 sm:mb-8">
         Policies &amp; Community Standards
       </h1>
 
-      <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#292B27] border border-[#353734] rounded-xl mb-10">
+      <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 bg-[#292B27] border border-[#353734] rounded-xl w-full sm:w-auto mb-8 sm:mb-10">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => onSelectSection(tab.id)}
-            className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+            className={`px-3 sm:px-4 py-2.5 sm:py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer text-center whitespace-normal sm:whitespace-nowrap ${
               activeSection === tab.id
                 ? 'bg-[#D4FF3A] text-[#222320] font-semibold'
                 : 'text-[#A2A6A0] hover:text-white'
@@ -37,7 +37,7 @@ export function PoliciesPage({ activeSection, onSelectSection }: PoliciesPagePro
         ))}
       </div>
 
-      <div className="bg-[#292B27] border border-[#353734] rounded-2xl p-8 md:p-12 space-y-6 text-sm md:text-base text-[#A2A6A0] leading-relaxed">
+      <div className="bg-[#292B27] border border-[#353734] rounded-2xl p-5 sm:p-8 md:p-12 space-y-6 text-sm md:text-base text-[#A2A6A0] leading-relaxed">
         {activeSection === 'refund' && (
           <section className="space-y-4">
             <h2 className="font-display text-2xl font-semibold text-white">Refund Policy</h2>

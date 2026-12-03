@@ -32,6 +32,7 @@
         "has_detail_page": { "type": "boolean" },
         "published": { "type": "boolean" },
         "cover_image_url": { "type": "string", "maxLength": 400 },
+        "sealed_group_link": { "type": "string", "maxLength": 600 },
         "status": { "type": "string", "enum": ["waitlist", "early_bird", "standard", "self_paced", "closed"] },
         "delivery_mode": { "type": "string", "enum": ["live_cohort", "self_paced"] },
         "cohort_number": { "type": ["number", "null"] },
@@ -56,6 +57,31 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "slug", "title", "subtitle", "track", "sort_order", "has_detail_page", "published", "status", "delivery_mode", "date_range", "launch_window", "duration_label", "format_label", "seat_cap", "early_bird_limit", "next_release_note", "problem", "deliverables", "curriculum", "free_lesson", "pricing", "prerequisites", "hosting_cost_note", "refund_policy", "faqs", "testimonials", "updatedAt"]
+    },
+    "AccessCode": {
+      "title": "AccessCode",
+      "description": "Code-gated early-bird and installment offer per course. Single-doc get only for active codes; list restricted to admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 40, "pattern": "^[A-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "courseId": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cohortId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tierType": { "type": "string", "enum": ["early_bird_full", "standard_installment", "early_bird_installment"] },
+        "isWaitlisted": { "type": "boolean" },
+        "paymentPlan": { "type": "string", "enum": ["full", "installment"] },
+        "amountLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "balanceLabel": { "type": "string", "maxLength": 40 },
+        "balanceKobo": { "type": "number" },
+        "amountKobo": { "type": "number" },
+        "maxUses": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "active": { "type": "boolean" },
+        "paystackFallbackUrl": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "courseId", "cohortId", "tierType", "isWaitlisted", "paymentPlan", "amountLabel", "amountKobo", "maxUses", "usedCount", "active", "createdAt", "updatedAt"]
     },
     "Cohort": {
       "title": "Cohort",
@@ -141,6 +167,9 @@
         "courseId": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "tierId": { "type": "string", "minLength": 2, "maxLength": 40 },
         "tierName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "tierType": { "type": "string", "enum": ["standard_full", "early_bird_full", "standard_installment", "early_bird_installment", "paystack"] },
+        "isWaitlisted": { "type": "boolean" },
+        "accessCodeUsed": { "type": "string", "maxLength": 64 },
         "name": { "type": "string", "minLength": 2, "maxLength": 80 },
         "email": { "type": "string", "format": "email", "maxLength": 160 },
         "whatsapp": { "type": "string", "minLength": 6, "maxLength": 30 },
@@ -149,6 +178,9 @@
         "projectsReady": { "type": "string", "minLength": 1, "maxLength": 30 },
         "paymentPlan": { "type": "string", "enum": ["full", "installment"] },
         "paymentStatus": { "type": "string", "enum": ["confirmed", "deposit_paid"] },
+        "installmentStage": { "type": "string", "enum": ["full", "deposit", "balance"] },
+        "parentReference": { "type": "string", "maxLength": 100 },
+        "balanceRemaining": { "type": "string", "maxLength": 40 },
         "paymentReference": { "type": "string", "maxLength": 100 },
         "amountPaid": { "type": "string", "maxLength": 40 },
         "acceptedTerms": { "type": "boolean" },
@@ -218,6 +250,10 @@
       "schema": { "$ref": "#/entities/Course" },
       "description": "Polymorphic Foundry course catalog documents."
     },
+    "/accessCodes/{codeId}": {
+      "schema": { "$ref": "#/entities/AccessCode" },
+      "description": "Protected waitlist early-bird and installment access codes."
+    },
     "/cohorts/{cohortId}": {
       "schema": { "$ref": "#/entities/Cohort" },
       "description": "Live cohort seat tracking and schedules."
@@ -236,7 +272,7 @@
     },
     "/enrollments/{enrollmentId}": {
       "schema": { "$ref": "#/entities/Enrollment" },
-      "description": "Confirmed cohort enrollments keyed as {uid}_{cohortId}."
+      "description": "Confirmed cohort enrollments keyed as {uid}_{cohortId} or enr_paystack_{ref}."
     },
     "/memberProgress/{progressId}": {
       "schema": { "$ref": "#/entities/MemberProgress" },

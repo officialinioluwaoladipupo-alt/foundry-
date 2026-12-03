@@ -18,6 +18,10 @@ service cloud.firestore {
       return id is string && id.size() >= 2 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidCodeId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 40 && id.matches('^[A-Z0-9_\\-]+$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -79,11 +83,11 @@ service cloud.firestore {
       ]) &&
       data.keys().hasOnly([
         'id', 'slug', 'title', 'subtitle', 'track', 'sort_order', 'has_detail_page',
-        'published', 'cover_image_url', 'status', 'delivery_mode', 'cohort_number', 'next_cohort_number',
-        'date_range', 'launch_window', 'duration_label', 'format_label', 'seat_cap',
-        'early_bird_limit', 'next_release_note', 'problem', 'deliverables', 'curriculum',
-        'free_lesson', 'pricing', 'prerequisites', 'hosting_cost_note', 'refund_policy',
-        'faqs', 'testimonials', 'updatedAt'
+        'published', 'cover_image_url', 'sealed_group_link', 'status', 'delivery_mode',
+        'cohort_number', 'next_cohort_number', 'date_range', 'launch_window',
+        'duration_label', 'format_label', 'seat_cap', 'early_bird_limit', 'next_release_note',
+        'problem', 'deliverables', 'curriculum', 'free_lesson', 'pricing', 'prerequisites',
+        'hosting_cost_note', 'refund_policy', 'faqs', 'testimonials', 'updatedAt'
       ]) &&
       isValidId(data.id) &&
       data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 80 &&
@@ -94,6 +98,7 @@ service cloud.firestore {
       data.has_detail_page is bool &&
       data.published is bool &&
       (!('cover_image_url' in data) || (data.cover_image_url is string && data.cover_image_url.size() <= 400)) &&
+      (!('sealed_group_link' in data) || (data.sealed_group_link is string && data.sealed_group_link.size() <= 600)) &&
       data.status in ['waitlist', 'early_bird', 'standard', 'self_paced', 'closed'] &&
       data.delivery_mode in ['live_cohort', 'self_paced'] &&
       (data.cohort_number == null || data.cohort_number is number) &&
@@ -120,6 +125,36 @@ service cloud.firestore {
       (data.faqs.size() == 0 || data.faqs[0] is map) &&
       data.testimonials is list && data.testimonials.size() <= 30 &&
       (data.testimonials.size() == 0 || data.testimonials[0] is map) &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidAccessCode(data) {
+      return data.keys().hasAll([
+        'id', 'code', 'courseId', 'cohortId', 'tierType', 'isWaitlisted',
+        'paymentPlan', 'amountLabel', 'amountKobo', 'maxUses', 'usedCount',
+        'active', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'code', 'courseId', 'cohortId', 'tierType', 'isWaitlisted',
+        'paymentPlan', 'amountLabel', 'balanceLabel', 'balanceKobo', 'amountKobo',
+        'maxUses', 'usedCount', 'active', 'paystackFallbackUrl', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidCodeId(data.id) &&
+      isValidCodeId(data.code) &&
+      data.code == data.id &&
+      isValidId(data.courseId) &&
+      isValidId(data.cohortId) &&
+      data.tierType in ['early_bird_full', 'standard_installment', 'early_bird_installment'] &&
+      data.isWaitlisted is bool &&
+      data.paymentPlan in ['full', 'installment'] &&
+      data.amountLabel is string && data.amountLabel.size() >= 1 && data.amountLabel.size() <= 40 &&
+      (!('balanceLabel' in data) || (data.balanceLabel is string && data.balanceLabel.size() <= 40)) &&
+      (!('balanceKobo' in data) || (data.balanceKobo is number && data.balanceKobo >= 0 && data.balanceKobo <= 100000000)) &&
+      data.amountKobo is number && data.amountKobo >= 100 && data.amountKobo <= 100000000 &&
+      data.maxUses is number && data.maxUses >= 0 && data.maxUses <= 5000 &&
+      data.usedCount is number && data.usedCount >= 0 && data.usedCount <= 5000 &&
+      data.active is bool &&
+      (!('paystackFallbackUrl' in data) || (data.paystackFallbackUrl is string && data.paystackFallbackUrl.size() <= 300)) &&
       data.updatedAt == request.time;
     }
 
@@ -206,16 +241,20 @@ service cloud.firestore {
         'paymentPlan', 'paymentStatus', 'acceptedTerms', 'createdAt'
       ]) &&
       data.keys().hasOnly([
-        'userId', 'cohortId', 'courseId', 'tierId', 'tierName', 'name',
-        'email', 'whatsapp', 'level', 'schoolOrStudio', 'projectsReady',
-        'paymentPlan', 'paymentStatus', 'paymentReference', 'amountPaid',
-        'acceptedTerms', 'createdAt'
+        'userId', 'cohortId', 'courseId', 'tierId', 'tierName', 'tierType',
+        'isWaitlisted', 'accessCodeUsed', 'name', 'email', 'whatsapp', 'level',
+        'schoolOrStudio', 'projectsReady', 'paymentPlan', 'paymentStatus',
+        'installmentStage', 'parentReference', 'balanceRemaining',
+        'paymentReference', 'amountPaid', 'acceptedTerms', 'createdAt'
       ]) &&
       isValidId(data.userId) &&
       isValidId(data.cohortId) &&
       isValidId(data.courseId) &&
       data.tierId is string && data.tierId.size() >= 2 && data.tierId.size() <= 40 &&
       data.tierName is string && data.tierName.size() >= 2 && data.tierName.size() <= 60 &&
+      (!('tierType' in data) || data.tierType in ['standard_full', 'early_bird_full', 'standard_installment', 'early_bird_installment', 'paystack']) &&
+      (!('isWaitlisted' in data) || data.isWaitlisted is bool) &&
+      (!('accessCodeUsed' in data) || (data.accessCodeUsed is string && data.accessCodeUsed.size() <= 64)) &&
       data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
       data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
       data.whatsapp is string && data.whatsapp.size() >= 6 && data.whatsapp.size() <= 30 &&
@@ -224,10 +263,12 @@ service cloud.firestore {
       data.projectsReady is string && data.projectsReady.size() >= 1 && data.projectsReady.size() <= 30 &&
       data.paymentPlan in ['full', 'installment'] &&
       data.paymentStatus in ['confirmed', 'deposit_paid'] &&
+      (!('installmentStage' in data) || data.installmentStage in ['full', 'deposit', 'balance']) &&
+      (!('parentReference' in data) || (data.parentReference is string && data.parentReference.size() <= 100)) &&
+      (!('balanceRemaining' in data) || (data.balanceRemaining is string && data.balanceRemaining.size() <= 40)) &&
       (!('paymentReference' in data) || (data.paymentReference is string && data.paymentReference.size() <= 100)) &&
       (!('amountPaid' in data) || (data.amountPaid is string && data.amountPaid.size() <= 40)) &&
-      data.acceptedTerms == true &&
-      data.createdAt == request.time;
+      data.acceptedTerms == true;
     }
 
     function isValidMemberProgress(data, progressId) {
@@ -259,6 +300,25 @@ service cloud.firestore {
       allow update: if isAdmin() && isValidId(courseId) && isValidCourse(incoming()) &&
         incoming().id == existing().id;
       allow delete: if isAdmin() && isValidId(courseId);
+    }
+
+    match /accessCodes/{codeId} {
+      allow get: if isValidCodeId(codeId) && (isAdmin() || existing().active == true);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidCodeId(codeId) && isValidAccessCode(incoming()) &&
+        incoming().id == codeId &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/courses/$(incoming().courseId));
+      allow update: if isAdmin() && isValidCodeId(codeId) && isValidAccessCode(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().courseId == existing().courseId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'cohortId', 'tierType', 'isWaitlisted', 'paymentPlan', 'amountLabel',
+          'balanceLabel', 'balanceKobo', 'amountKobo', 'maxUses', 'usedCount', 'active',
+          'paystackFallbackUrl', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidCodeId(codeId);
     }
 
     match /cohorts/{cohortId} {
@@ -319,11 +379,19 @@ service cloud.firestore {
       allow get, list: if isAdmin();
       allow create: if isValidId(enrollmentId) &&
         isValidEnrollment(incoming()) &&
+        incoming().createdAt == request.time &&
         exists(/databases/$(database)/documents/courses/$(incoming().courseId)) &&
         (
           isAdmin() ||
-          get(/databases/$(database)/documents/courses/$(incoming().courseId)).data.status in ['early_bird', 'standard', 'self_paced'] ||
-          get(/databases/$(database)/documents/cohorts/$(incoming().cohortId)).data.status in ['open', 'self-paced']
+          (
+            ('paymentReference' in incoming()) &&
+            incoming().paymentReference is string &&
+            incoming().paymentReference.size() >= 4 &&
+            (
+              get(/databases/$(database)/documents/courses/$(incoming().courseId)).data.status in ['early_bird', 'standard', 'self_paced'] ||
+              get(/databases/$(database)/documents/cohorts/$(incoming().cohortId)).data.status in ['open', 'self-paced']
+            )
+          )
         );
       allow update: if isAdmin() && isValidId(enrollmentId) &&
         isValidEnrollment(incoming()) &&
@@ -331,7 +399,11 @@ service cloud.firestore {
         incoming().cohortId == existing().cohortId &&
         incoming().courseId == existing().courseId &&
         incoming().createdAt == existing().createdAt &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'tierId', 'tierName', 'paymentPlan']);
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'paymentStatus', 'tierId', 'tierName', 'tierType', 'isWaitlisted',
+          'accessCodeUsed', 'paymentPlan', 'installmentStage', 'parentReference',
+          'balanceRemaining', 'paymentReference', 'amountPaid'
+        ]);
       allow delete: if isAdmin() && isValidId(enrollmentId);
     }
 

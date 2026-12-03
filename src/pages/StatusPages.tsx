@@ -1,5 +1,14 @@
-import { useEffect, useState } from 'react';
-import { Check, CheckCircle2, Download, Loader2, Play } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  ExternalLink,
+  Loader2,
+  Lock,
+  Play,
+} from 'lucide-react';
 import { useFoundry } from '../context/FoundryContext';
 import { downloadAiSlopChecklist } from '../utils/checklistDownload';
 import type { AppRoute } from '../components/Layout';
@@ -14,6 +23,31 @@ interface PaystackVerifiedTx {
   courseId?: string;
   cohortId?: string;
   tierName?: string;
+  tierType?:
+    | 'standard_full'
+    | 'early_bird_full'
+    | 'standard_installment'
+    | 'early_bird_installment'
+    | 'paystack';
+  isWaitlisted?: boolean;
+  paymentPlan?: 'full' | 'installment';
+  installmentStage?: 'full' | 'deposit' | 'balance';
+  parentReference?: string;
+  balanceLabel?: string;
+  balanceKobo?: number;
+  installmentSummary?: {
+    balanceKobo: number;
+    balanceFormatted: string;
+    balancePaid: boolean;
+    balanceReference?: string;
+    balancePaidAt?: string;
+    maskedEmail?: string;
+  };
+  codeUsed?: string;
+  level?: string;
+  schoolOrStudio?: string;
+  projectsReady?: string;
+  courseGroupLink?: string;
 }
 
 type VerifyState =
@@ -52,42 +86,41 @@ export function WaitlistThankYouPage({ onNavigate }: WaitlistThankYouPageProps) 
   const { featuredCourse, featuredCohort } = useFoundry();
 
   return (
-    <div className="max-w-[900px] mx-auto px-6 py-16 md:py-24">
-      <div className="bg-[#292B27] border border-[#353734] rounded-3xl p-8 md:p-12">
+    <div className="max-w-[900px] mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-24">
+      <div className="bg-[#292B27] border border-[#353734] rounded-2xl sm:rounded-3xl p-5 sm:p-8 md:p-12">
         <p className="text-xs font-mono text-[#D4FF3A] mb-3">Waitlist confirmed</p>
         <h1 className="font-display text-3xl md:text-4xl font-bold tracking-tight text-white mb-4 [text-wrap:balance]">
           You&apos;re on the list!
         </h1>
         <p className="text-base md:text-lg text-[#A2A6A0] leading-relaxed mb-8">
-          Waitlist members get priority access to early-bird seats (
-          <span className="text-white font-medium">{featuredCourse.pricing.ngn_early_bird}</span>)
-          before they&apos;re announced publicly. Early-bird access opens{' '}
+          Waitlist members receive a private early-bird access code inside the course waitlist
+          WhatsApp group when seats open on{' '}
           <span className="text-white font-medium">{featuredCohort.earlyBird.opens}</span> ahead of{' '}
           <span className="text-white font-medium">{featuredCourse.date_range}</span>.
         </p>
 
-        <div className="bg-[#222320] border border-[#353734] rounded-2xl p-6 md:p-8 mb-8">
+        <div className="bg-[#222320] border border-[#353734] rounded-2xl p-5 sm:p-6 md:p-8 mb-8">
           <p className="text-xs font-mono text-[#D4FF3A] mb-2">Included now</p>
           <h2 className="font-display text-xl font-semibold text-white mb-4">
             Free breakdown: {featuredCourse.free_lesson.title}
           </h2>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
             <button
               type="button"
               onClick={() =>
                 onNavigate('lesson', { lessonSlug: featuredCourse.free_lesson.slug })
               }
-              className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 min-h-[44px] text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
             >
-              <Play className="w-3.5 h-3.5 fill-current" />
+              <Play className="w-3.5 h-3.5 fill-current shrink-0" />
               Watch Free Lesson
             </button>
             <button
               type="button"
               onClick={downloadAiSlopChecklist}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-full border border-[#353734] bg-[#292B27] text-[#DFE2E2] hover:border-white transition-colors cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] text-sm font-medium rounded-full border border-[#353734] bg-[#292B27] text-[#DFE2E2] hover:border-white transition-colors cursor-pointer"
             >
-              <Download className="w-4 h-4 text-[#D4FF3A]" />
+              <Download className="w-4 h-4 text-[#D4FF3A] shrink-0" />
               Download Checklist ↓
             </button>
           </div>
@@ -122,8 +155,13 @@ interface OnboardingPageProps {
 }
 
 export function OnboardingPage({ onNavigate }: OnboardingPageProps) {
-  const { featuredCourse, featuredCohort, siteSettings, submitEnrollment } = useFoundry();
+  const { featuredCourse, featuredCohort, submitEnrollment } = useFoundry();
   const [verifyState, setVerifyState] = useState<VerifyState>({ status: 'idle' });
+  const [manualReference, setManualReference] = useState('');
+  const [copiedDepositRef, setCopiedDepositRef] = useState(false);
+  const [balancePayEmail, setBalancePayEmail] = useState('');
+  const [startingBalancePay, setStartingBalancePay] = useState(false);
+  const [balancePayError, setBalancePayError] = useState('');
   const [completedSteps, setCompletedSteps] = useState<string[]>(() => {
     try {
       const raw = window.localStorage.getItem('foundry_onboarding_steps_v1');
@@ -133,19 +171,17 @@ export function OnboardingPage({ onNavigate }: OnboardingPageProps) {
     }
   });
 
-  useEffect(() => {
-    const reference = extractPaystackReference();
-    if (!reference) return;
+  const verifyReference = useCallback(
+    async (reference: string) => {
+      const cleanRef = reference.trim();
+      if (!cleanRef) return;
 
-    let cancelled = false;
-    setVerifyState({ status: 'checking', reference });
-
-    async function verifyAndRecord() {
+      setVerifyState({ status: 'checking', reference: cleanRef });
       try {
         const response = await fetch('/api/paystack/verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ reference }),
+          body: JSON.stringify({ reference: cleanRef, courseId: featuredCourse.id }),
         });
         const rawText = await response.text();
         let data: {
@@ -160,12 +196,10 @@ export function OnboardingPage({ onNavigate }: OnboardingPageProps) {
           data = null;
         }
 
-        if (cancelled) return;
-
         if (!data) {
           setVerifyState({
             status: 'failed',
-            reference,
+            reference: cleanRef,
             message:
               'Automatic verification requires the live backend server. Your Paystack receipt remains valid.',
           });
@@ -173,14 +207,14 @@ export function OnboardingPage({ onNavigate }: OnboardingPageProps) {
         }
 
         if (data.configured === false) {
-          setVerifyState({ status: 'unconfigured', reference });
+          setVerifyState({ status: 'unconfigured', reference: cleanRef });
           return;
         }
 
         if (!data.verified || !data.transaction) {
           setVerifyState({
             status: 'failed',
-            reference,
+            reference: cleanRef,
             message: data.message || 'Unable to verify transaction reference automatically.',
           });
           return;
@@ -188,6 +222,18 @@ export function OnboardingPage({ onNavigate }: OnboardingPageProps) {
 
         const tx = data.transaction;
         setVerifyState({ status: 'verified', tx });
+        setBalancePayEmail(tx.email || '');
+        setBalancePayError('');
+
+        const resolvedStage: 'full' | 'deposit' | 'balance' =
+          tx.installmentStage || (tx.paymentPlan === 'installment' ? 'deposit' : 'full');
+        const resolvedSettled =
+          resolvedStage === 'balance' ||
+          tx.paymentPlan !== 'installment' ||
+          Boolean(tx.installmentSummary?.balancePaid);
+        const resolvedBalanceRemaining = resolvedSettled
+          ? '₦0 (Settled)'
+          : tx.installmentSummary?.balanceFormatted || tx.balanceLabel || '';
 
         const storageKey = `foundry_paystack_recorded_${tx.reference}`;
         let alreadyRecorded = false;
@@ -214,15 +260,22 @@ export function OnboardingPage({ onNavigate }: OnboardingPageProps) {
               enrollmentId: `enr_paystack_${tx.reference}`,
               cohortId: tx.cohortId || featuredCohort.id,
               courseId: tx.courseId || featuredCourse.id,
-              tierId: 'paystack',
+              tierId: tx.tierType || 'paystack',
               tierName: tx.tierName || 'Paystack Confirmed',
+              tierType: tx.tierType,
+              isWaitlisted: tx.isWaitlisted,
+              accessCodeUsed: tx.codeUsed,
               name: safeName,
               email: safeEmail,
               whatsapp: safePhone,
-              level: 'Student',
-              schoolOrStudio: 'Paystack Checkout',
-              projectsReady: 'Pending',
-              paymentPlan: 'full',
+              level: tx.level || 'Student',
+              schoolOrStudio: tx.schoolOrStudio || 'Paystack Checkout',
+              projectsReady: tx.projectsReady || '3',
+              paymentPlan: tx.paymentPlan === 'installment' ? 'installment' : 'full',
+              paymentStatus: resolvedSettled ? 'confirmed' : 'deposit_paid',
+              installmentStage: resolvedStage,
+              parentReference: tx.parentReference,
+              balanceRemaining: resolvedBalanceRemaining,
               paymentReference: tx.reference,
               amountPaid: tx.amountFormatted,
               acceptedTerms: true,
@@ -233,25 +286,25 @@ export function OnboardingPage({ onNavigate }: OnboardingPageProps) {
               // Ignore storage quota errors
             }
           } catch {
-            // Verification still succeeded; admin sync can backfill if public write is gated
+            // Verification succeeded; admin sync can backfill if public write is gated
           }
         }
       } catch {
-        if (!cancelled) {
-          setVerifyState({
-            status: 'failed',
-            reference,
-            message: 'Network error while verifying transaction. Your Paystack receipt remains valid.',
-          });
-        }
+        setVerifyState({
+          status: 'failed',
+          reference: cleanRef,
+          message: 'Network error while verifying transaction. Your Paystack receipt remains valid.',
+        });
       }
-    }
+    },
+    [featuredCohort.id, featuredCourse.id, submitEnrollment]
+  );
 
-    void verifyAndRecord();
-    return () => {
-      cancelled = true;
-    };
-  }, [featuredCohort.id, featuredCourse.id, submitEnrollment]);
+  useEffect(() => {
+    const reference = extractPaystackReference();
+    if (!reference) return;
+    void verifyReference(reference);
+  }, [verifyReference]);
 
   const toggleStep = (stepId: string) => {
     const next = completedSteps.includes(stepId)
@@ -265,13 +318,72 @@ export function OnboardingPage({ onNavigate }: OnboardingPageProps) {
     }
   };
 
+  const handleCopyDepositRef = async (ref: string) => {
+    try {
+      await navigator.clipboard.writeText(ref);
+      setCopiedDepositRef(true);
+      window.setTimeout(() => setCopiedDepositRef(false), 2200);
+    } catch {
+      // Ignore clipboard permissions issues
+    }
+  };
+
+  const handleStartBalanceCheckout = async (tx: PaystackVerifiedTx) => {
+    setBalancePayError('');
+    const targetEmail = (balancePayEmail || tx.email || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      setBalancePayError('Enter the email address from your original Paystack deposit receipt.');
+      return;
+    }
+
+    setStartingBalancePay(true);
+    try {
+      const response = await fetch('/api/paystack/initialize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'balance',
+          courseId: tx.courseId || featuredCourse.id,
+          cohortId: tx.cohortId || featuredCohort.id,
+          depositReference: tx.reference,
+          email: targetEmail,
+          acceptedTerms: true,
+        }),
+      });
+      const rawText = await response.text();
+      let data: { checkoutUrl?: string; error?: string; message?: string } | null = null;
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        data = null;
+      }
+
+      if (data?.checkoutUrl && /^https?:\/\//i.test(data.checkoutUrl)) {
+        window.location.assign(data.checkoutUrl);
+        return;
+      }
+      setBalancePayError(
+        data?.error || data?.message || 'Unable to start Paystack balance payment right now.'
+      );
+    } catch {
+      setBalancePayError('Network error while starting balance checkout.');
+    } finally {
+      setStartingBalancePay(false);
+    }
+  };
+
+  const verifiedGroupLink =
+    verifyState.status === 'verified' ? verifyState.tx.courseGroupLink : undefined;
+
   const steps = [
     {
       id: 'step-group',
       number: '01',
-      title: 'Join the cohort group',
-      detail: 'Open the Foundry community group to introduce yourself and follow pre-cohort prep.',
-      link: siteSettings.community_url,
+      title: 'Join the enrolled course group (not the waitlist group)',
+      detail: verifiedGroupLink
+        ? 'Your payment is confirmed. Open the official enrolled cohort WhatsApp group link below.'
+        : 'Once your Paystack payment reference is verified above, your official enrolled cohort group link unlocks here.',
+      link: verifiedGroupLink,
     },
     {
       id: 'step-projects',
@@ -289,13 +401,15 @@ export function OnboardingPage({ onNavigate }: OnboardingPageProps) {
   ];
 
   return (
-    <div className="max-w-[900px] mx-auto px-6 py-16 md:py-24">
-      <div className="bg-[#292B27] border border-[#D4FF3A]/45 rounded-3xl p-8 md:p-12">
+    <div className="max-w-[900px] mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-24">
+      <div className="bg-[#292B27] border border-[#D4FF3A]/45 rounded-2xl sm:rounded-3xl p-5 sm:p-8 md:p-12">
         <p className="text-xs font-mono text-[#D4FF3A] mb-3 tabular-nums">
-          Cohort {featuredCourse.cohort_number ?? 1} · {featuredCourse.date_range} · Seat confirmed
+          Cohort {featuredCourse.cohort_number ?? 1} · {featuredCourse.date_range} · Enrollment Verification
         </p>
         <h1 className="font-display text-3xl md:text-4xl font-bold tracking-tight text-white mb-4 [text-wrap:balance]">
-          Welcome to Foundry by IVO! Your seat is confirmed.
+          {verifyState.status === 'verified'
+            ? 'Welcome to Foundry by IVO! Your seat is confirmed.'
+            : 'Complete Paystack verification to unlock your cohort group.'}
         </h1>
 
         {verifyState.status === 'checking' && (
@@ -308,17 +422,146 @@ export function OnboardingPage({ onNavigate }: OnboardingPageProps) {
         )}
 
         {verifyState.status === 'verified' && (
-          <div className="mb-6 flex items-start gap-3 rounded-2xl border border-[#D4FF3A]/45 bg-[#222320] px-4 py-3.5">
-            <CheckCircle2 className="w-4 h-4 text-[#D4FF3A] mt-0.5 shrink-0" />
-            <div className="text-xs space-y-1">
-              <p className="font-mono text-[#D4FF3A] font-medium">
-                Payment verified · {verifyState.tx.amountFormatted} · Ref: {verifyState.tx.reference}
-              </p>
-              <p className="text-[#A2A6A0]">
-                Seat recorded for <span className="text-white">{verifyState.tx.customerName}</span>{' '}
-                ({verifyState.tx.email}).
-              </p>
+          <div className="mb-6 rounded-2xl border border-[#D4FF3A] bg-[#222320] p-5 space-y-4">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="w-5 h-5 text-[#D4FF3A] mt-0.5 shrink-0" />
+              <div className="text-xs space-y-1.5 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-mono text-[#D4FF3A] font-medium break-all">
+                    Payment verified · {verifyState.tx.amountFormatted} · Ref: {verifyState.tx.reference}
+                  </p>
+                  {verifyState.tx.isWaitlisted && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#2A2F1E] border border-[#D4FF3A]/50 text-[10px] font-mono text-[#D4FF3A]">
+                      Waitlist Verified
+                    </span>
+                  )}
+                  {verifyState.tx.codeUsed && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#292B27] border border-[#353734] text-[10px] font-mono text-[#DFE2E2]">
+                      Code: {verifyState.tx.codeUsed}
+                    </span>
+                  )}
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${
+                      verifyState.tx.installmentStage === 'balance' ||
+                      verifyState.tx.paymentPlan !== 'installment' ||
+                      verifyState.tx.installmentSummary?.balancePaid
+                        ? 'bg-[#2A2F1E] border-[#D4FF3A]/50 text-[#D4FF3A]'
+                        : 'bg-[#292B27] border-[#353734] text-[#DFE2E2]'
+                    }`}
+                  >
+                    {verifyState.tx.installmentStage === 'balance'
+                      ? '2nd Installment Cleared · Paid in Full ✓'
+                      : verifyState.tx.paymentPlan === 'installment'
+                        ? verifyState.tx.installmentSummary?.balancePaid
+                          ? 'Installment Completed ✓'
+                          : `Deposit Paid · Balance Due: ${
+                              verifyState.tx.installmentSummary?.balanceFormatted ||
+                              verifyState.tx.balanceLabel ||
+                              featuredCourse.pricing.ngn_balance
+                            }`
+                        : 'Confirmed (Full)'}
+                  </span>
+                </div>
+                <p className="text-[#A2A6A0]">
+                  Seat recorded for <span className="text-white">{verifyState.tx.customerName}</span>{' '}
+                  ({verifyState.tx.email}).
+                </p>
+                {verifyState.tx.installmentStage === 'balance' && verifyState.tx.parentReference && (
+                  <p className="text-[11px] font-mono text-[#A2A6A0] break-all">
+                    Parent Deposit Ref settled: {verifyState.tx.parentReference}
+                  </p>
+                )}
+                {verifyState.tx.paymentPlan === 'installment' &&
+                  verifyState.tx.installmentStage !== 'balance' &&
+                  verifyState.tx.installmentSummary?.balancePaid &&
+                  verifyState.tx.installmentSummary.balanceReference && (
+                    <p className="text-[11px] font-mono text-[#D4FF3A] break-all">
+                      Final balance settled via Ref: {verifyState.tx.installmentSummary.balanceReference}
+                    </p>
+                  )}
+              </div>
             </div>
+
+            {verifyState.tx.paymentPlan === 'installment' &&
+              verifyState.tx.installmentStage !== 'balance' &&
+              !verifyState.tx.installmentSummary?.balancePaid && (
+                <div className="pt-3 border-t border-[#353734] rounded-xl bg-[#1A1B19]/70 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[11px] font-mono text-[#D4FF3A]">
+                        2ND INSTALLMENT BALANCE DUE BEFORE WEEK 2
+                      </p>
+                      <p className="text-xs text-[#DFE2E2] mt-0.5">
+                        Remaining balance:{' '}
+                        <strong className="text-white font-mono">
+                          {verifyState.tx.installmentSummary?.balanceFormatted ||
+                            verifyState.tx.balanceLabel ||
+                            featuredCourse.pricing.ngn_balance}
+                        </strong>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyDepositRef(verifyState.tx.reference)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#353734] bg-[#222320] text-[11px] font-mono text-[#DFE2E2] hover:border-[#D4FF3A] cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3 text-[#D4FF3A]" />
+                      <span>{copiedDepositRef ? 'Ref Copied!' : 'Copy Deposit Ref'}</span>
+                    </button>
+                  </div>
+
+                  <p className="text-[11px] text-[#A2A6A0] leading-relaxed">
+                    Save your deposit reference above (<span className="font-mono text-white">{verifyState.tx.reference}</span>)
+                    or clear your Part 2 balance below when ready:
+                  </p>
+
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <input
+                      type="email"
+                      value={balancePayEmail}
+                      onChange={(e) => setBalancePayEmail(e.target.value)}
+                      placeholder="Receipt email address"
+                      className="w-full sm:flex-1 px-3 py-2 text-xs rounded-xl border border-[#353734] bg-[#222320] text-[#DFE2E2] placeholder:text-[#7A7E78] focus:border-[#D4FF3A] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={startingBalancePay}
+                      onClick={() => void handleStartBalanceCheckout(verifyState.tx)}
+                      className="min-h-[40px] px-4 py-2 text-xs font-semibold rounded-xl bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] disabled:opacity-50 transition-colors cursor-pointer shrink-0"
+                    >
+                      {startingBalancePay
+                        ? 'Opening Paystack...'
+                        : `Pay Remaining Balance (${
+                            verifyState.tx.installmentSummary?.balanceFormatted ||
+                            verifyState.tx.balanceLabel ||
+                            featuredCourse.pricing.ngn_balance
+                          })`}
+                    </button>
+                  </div>
+                  {balancePayError && <p className="text-xs text-[#FF7B7B]">{balancePayError}</p>}
+                </div>
+              )}
+
+            {verifyState.tx.courseGroupLink ? (
+              <div className="pt-3 border-t border-[#353734] flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-[#DFE2E2]">
+                  Your official <strong className="text-white">enrolled course group</strong> link is unlocked:
+                </p>
+                <a
+                  href={verifyState.tx.courseGroupLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors"
+                >
+                  <span>Join Official Course Group</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            ) : (
+              <p className="pt-3 border-t border-[#353734] text-xs text-[#A2A6A0]">
+                Your paid course group invite will be sent directly to your WhatsApp/email once configured by the instructor.
+              </p>
+            )}
           </div>
         )}
 
@@ -330,9 +573,40 @@ export function OnboardingPage({ onNavigate }: OnboardingPageProps) {
         )}
 
         {verifyState.status === 'failed' && (
-          <div className="mb-6 rounded-2xl border border-[#353734] bg-[#222320] px-4 py-3 text-xs text-[#A2A6A0]">
+          <div className="mb-6 rounded-2xl border border-[#FF7B7B]/40 bg-[#222320] px-4 py-3 text-xs text-[#DFE2E2]">
             Ref: <span className="text-white font-mono">{verifyState.reference}</span> ·{' '}
             {verifyState.message}
+          </div>
+        )}
+
+        {verifyState.status !== 'verified' && (
+          <div className="mb-6 rounded-2xl border border-[#353734] bg-[#222320] p-4 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-mono text-[#D4FF3A]">
+              <Lock className="w-3.5 h-3.5" />
+              <span>Course Group Link Protected</span>
+            </div>
+            <p className="text-xs text-[#A2A6A0] leading-relaxed">
+              The enrolled cohort group invite link only unlocks after Paystack confirms your
+              payment. If you just paid and weren&apos;t redirected automatically, enter your Paystack
+              reference below:
+            </p>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <input
+                type="text"
+                value={manualReference}
+                onChange={(e) => setManualReference(e.target.value)}
+                placeholder="Paystack reference (e.g. T123456789)"
+                className="w-full sm:flex-1 px-3.5 py-2.5 text-xs font-mono rounded-xl border border-[#353734] bg-[#1A1B19] text-[#DFE2E2] placeholder:text-[#7A7E78] focus:border-[#D4FF3A] focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={verifyState.status === 'checking' || !manualReference.trim()}
+                onClick={() => void verifyReference(manualReference)}
+                className="min-h-[40px] px-4 py-2 text-xs font-semibold rounded-xl bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] disabled:opacity-50 cursor-pointer shrink-0"
+              >
+                Verify Payment
+              </button>
+            </div>
           </div>
         )}
 
@@ -370,10 +644,10 @@ export function OnboardingPage({ onNavigate }: OnboardingPageProps) {
                     <a
                       href={step.link}
                       target="_blank"
-                      rel="noreferrer"
-                      className="inline-block mt-2 text-xs font-medium text-[#D4FF3A] hover:underline underline-offset-4"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 mt-2 text-xs font-medium text-[#D4FF3A] hover:underline underline-offset-4"
                     >
-                      Open cohort group link →
+                      <span>Open official cohort group link →</span>
                     </a>
                   )}
                 </div>
@@ -384,21 +658,21 @@ export function OnboardingPage({ onNavigate }: OnboardingPageProps) {
 
         <p className="text-sm md:text-base text-[#DFE2E2] mb-8 tabular-nums">
           Cohort dates: <strong className="text-white">{featuredCourse.date_range}</strong>. Your
-          first live session link will be shared inside the cohort group.
+          first live session link will be shared inside the enrolled cohort group.
         </p>
 
-        <div className="flex flex-wrap items-center gap-3.5">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-3.5">
           <button
             type="button"
             onClick={() => onNavigate('community')}
-            className="px-6 py-3 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] px-6 py-3 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
           >
-            Open Cohort Community Portal
+            Open Foundry Community Portal
           </button>
           <button
             type="button"
             onClick={() => onNavigate('course', { courseSlug: featuredCourse.slug })}
-            className="px-5 py-3 text-sm font-medium rounded-full border border-[#353734] bg-[#222320] text-[#DFE2E2] hover:border-white transition-colors cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] px-5 py-3 text-sm font-medium rounded-full border border-[#353734] bg-[#222320] text-[#DFE2E2] hover:border-white transition-colors cursor-pointer"
           >
             Review curriculum &amp; schedule
           </button>

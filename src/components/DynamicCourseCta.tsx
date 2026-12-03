@@ -54,49 +54,29 @@ export function DynamicCourseCta({
 
   const primaryClass =
     variant === 'limeBanner'
-      ? 'inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold rounded-full bg-[#222320] text-white hover:bg-black transition-colors cursor-pointer whitespace-nowrap'
+      ? 'w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-5 sm:px-6 py-3.5 text-sm font-semibold rounded-full bg-[#222320] text-white hover:bg-black transition-colors cursor-pointer text-center whitespace-normal sm:whitespace-nowrap'
       : variant === 'card'
-        ? 'inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer whitespace-nowrap'
-        : 'inline-flex items-center gap-3 pl-6 pr-2 py-2 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer whitespace-nowrap';
+        ? 'w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer text-center whitespace-normal sm:whitespace-nowrap'
+        : 'w-full sm:w-auto inline-flex items-center justify-between sm:justify-center gap-3 pl-5 sm:pl-6 pr-2 py-2 min-h-[48px] text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer text-left sm:text-center whitespace-normal sm:whitespace-nowrap';
 
   const secondaryClass =
     variant === 'limeBanner'
-      ? 'inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold rounded-full border border-[#222320]/30 text-[#222320] hover:border-[#222320] transition-colors cursor-pointer whitespace-nowrap'
+      ? 'w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold rounded-full border border-[#222320]/30 text-[#222320] hover:border-[#222320] transition-colors cursor-pointer text-center whitespace-normal sm:whitespace-nowrap'
       : variant === 'card'
-        ? 'inline-flex items-center gap-1.5 text-xs font-medium text-[#DFE2E2] hover:text-[#D4FF3A] transition-colors cursor-pointer whitespace-nowrap'
-        : 'inline-flex items-center gap-2 px-6 py-3 text-sm font-medium rounded-full bg-[#292B27] border border-[#353734] text-[#DFE2E2] hover:border-[#D4FF3A] hover:text-white transition-colors cursor-pointer whitespace-nowrap';
+        ? 'inline-flex items-center gap-1.5 text-xs font-medium text-[#DFE2E2] hover:text-[#D4FF3A] transition-colors cursor-pointer whitespace-normal sm:whitespace-nowrap'
+        : 'w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] text-sm font-medium rounded-full bg-[#292B27] border border-[#353734] text-[#DFE2E2] hover:border-[#D4FF3A] hover:text-white transition-colors cursor-pointer text-center whitespace-normal sm:whitespace-nowrap';
 
   return (
-    <div className={variant === 'card' ? 'space-y-3' : 'space-y-3.5'}>
-      <div
-        className={`flex flex-wrap items-center gap-3.5 ${
-          variant === 'hero' ? '' : ''
-        }`}
-      >
-        {isExternalUrl(cta.primaryExternalUrl) ? (
-          <a
-            href={cta.primaryExternalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={primaryClass}
-          >
-            <span>{cta.primaryLabel}</span>
-            {variant === 'hero' && (
-              <span className="w-8 h-8 rounded-full bg-[#222320] text-white flex items-center justify-center">
-                <ArrowUpRight className="w-4 h-4" />
-              </span>
-            )}
-          </a>
-        ) : (
-          <button type="button" onClick={handlePrimaryClick} className={primaryClass}>
-            <span>{cta.primaryLabel}</span>
-            {variant === 'hero' && (
-              <span className="w-8 h-8 rounded-full bg-[#222320] text-white flex items-center justify-center">
-                <ArrowUpRight className="w-4 h-4" />
-              </span>
-            )}
-          </button>
-        )}
+    <div className={variant === 'card' ? 'w-full sm:w-auto space-y-3' : 'space-y-3.5'}>
+      <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-3.5">
+        <button type="button" onClick={handlePrimaryClick} className={primaryClass}>
+          <span>{cta.primaryLabel}</span>
+          {variant === 'hero' && (
+            <span className="w-8 h-8 rounded-full bg-[#222320] text-white flex items-center justify-center shrink-0">
+              <ArrowUpRight className="w-4 h-4" />
+            </span>
+          )}
+        </button>
 
         {variant !== 'card' && (
           <>
