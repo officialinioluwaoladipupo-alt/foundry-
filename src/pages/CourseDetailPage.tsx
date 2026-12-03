@@ -296,7 +296,11 @@ export function CourseDetailPage({
             {pricingHeading}
           </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 mb-8">
+          <div
+            className={`grid grid-cols-1 md:grid-cols-2 ${
+              isExternalUrl(course.pricing.gumroad_url) ? 'lg:grid-cols-3' : 'lg:grid-cols-2'
+            } gap-5 sm:gap-6 mb-8`}
+          >
             {/* Standard Public Seat Card */}
             <div className="rounded-2xl border border-[#D4FF3A]/55 bg-[#2A2F1E] p-5 sm:p-7 flex flex-col justify-between">
               <div>
@@ -357,18 +361,18 @@ export function CourseDetailPage({
               </button>
             </div>
 
-            {/* International Card */}
-            <div className="rounded-2xl border border-[#353734] bg-[#222320] p-5 sm:p-7 flex flex-col justify-between space-y-5">
-              <div>
-                <p className="text-xs font-mono text-[#A2A6A0] mb-2">Outside Nigeria?</p>
-                <h3 className="font-display text-xl font-semibold text-white mb-3">
-                  International Edition
-                </h3>
-                <p className="text-sm text-[#A2A6A0] leading-relaxed tabular-nums">
-                  Pay in USD via Gumroad ({course.pricing.usd_standard}) for international cards and Apple Pay.
-                </p>
-              </div>
-              {isExternalUrl(course.pricing.gumroad_url) ? (
+            {/* International Card (Gumroad) */}
+            {isExternalUrl(course.pricing.gumroad_url) && (
+              <div className="rounded-2xl border border-[#353734] bg-[#222320] p-5 sm:p-7 flex flex-col justify-between space-y-5">
+                <div>
+                  <p className="text-xs font-mono text-[#A2A6A0] mb-2">Outside Nigeria?</p>
+                  <h3 className="font-display text-xl font-semibold text-white mb-3">
+                    International Edition
+                  </h3>
+                  <p className="text-sm text-[#A2A6A0] leading-relaxed tabular-nums">
+                    Pay in USD via Gumroad ({course.pricing.usd_standard}) for international cards and Apple Pay.
+                  </p>
+                </div>
                 <a
                   href={course.pricing.gumroad_url}
                   target="_blank"
@@ -378,20 +382,8 @@ export function CourseDetailPage({
                   <span>Checkout on Gumroad</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() =>
-                    course.status === 'waitlist' || course.status === 'closed'
-                      ? onWaitlist(course.id)
-                      : onEnroll(course.id)
-                  }
-                  className="w-full py-2.5 px-4 text-sm font-semibold rounded-full border border-[#353734] text-white hover:border-[#D4FF3A] hover:text-[#D4FF3A] transition-colors cursor-pointer"
-                >
-                  Request international access →
-                </button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t border-[#353734] text-xs text-[#A2A6A0] leading-relaxed">

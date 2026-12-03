@@ -328,7 +328,9 @@ export function getDynamicCtaCopy(course: CourseDocument): DynamicCtaCopy {
         microCopy: `Cohort ${cohortNum} runs ${course.date_range}. Join the waitlist for priority early-bird access and the free mini-lesson.`,
       };
     case 'early_bird':
-    case 'standard':
+    case 'standard': {
+      const gumroadUrl = course.pricing.gumroad_url?.trim() || '';
+      const hasGumroad = /^https?:\/\//i.test(gumroadUrl);
       return {
         navLabel: `Enroll in Cohort ${cohortNum}`,
         primaryLabel: `Reserve Cohort ${cohortNum} Seat — ${course.pricing.ngn_standard}`,
@@ -337,11 +339,18 @@ export function getDynamicCtaCopy(course: CourseDocument): DynamicCtaCopy {
         secondaryLabel: 'Watch Free Lesson →',
         secondaryRoute: 'lesson',
         secondaryExternalUrl: '',
-        internationalLabel: `Outside Nigeria? Gumroad (${course.pricing.usd_standard})`,
-        internationalUrl: course.pricing.gumroad_url,
+        ...(hasGumroad
+          ? {
+              internationalLabel: `Outside Nigeria? Gumroad (${course.pricing.usd_standard})`,
+              internationalUrl: gumroadUrl,
+            }
+          : {}),
         microCopy: `Capped at ${course.seat_cap} students. Have a waitlist or installment code? Enter it during checkout.`,
       };
-    case 'self_paced':
+    }
+    case 'self_paced': {
+      const gumroadUrl = course.pricing.gumroad_url?.trim() || '';
+      const hasGumroad = /^https?:\/\//i.test(gumroadUrl);
       return {
         navLabel: 'Get Instant Access',
         primaryLabel: `Enroll Now — ${course.pricing.ngn_standard}`,
@@ -350,11 +359,16 @@ export function getDynamicCtaCopy(course: CourseDocument): DynamicCtaCopy {
         secondaryLabel: 'Watch Free Lesson →',
         secondaryRoute: 'lesson',
         secondaryExternalUrl: '',
-        internationalLabel: `Outside Nigeria? Gumroad (${course.pricing.usd_standard})`,
-        internationalUrl: course.pricing.gumroad_url,
+        ...(hasGumroad
+          ? {
+              internationalLabel: `Outside Nigeria? Gumroad (${course.pricing.usd_standard})`,
+              internationalUrl: gumroadUrl,
+            }
+          : {}),
         microCopy:
           'Self-paced edition. Lifetime access to recordings and templates—enter a course code at checkout if you have one.',
       };
+    }
     case 'closed':
       return {
         navLabel: 'Join Next Waitlist',

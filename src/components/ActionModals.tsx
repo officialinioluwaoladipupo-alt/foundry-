@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, ExternalLink, Loader2, X } from 'lucide-react';
+import { ExternalLink, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useFoundry } from '../context/FoundryContext';
 import { EASE_ARCHITECTURAL } from './MotionPrimitives';
@@ -113,11 +113,11 @@ export function WaitlistModal({ course, onClose, onSuccess }: WaitlistModalProps
         exit={{ opacity: 0, y: 8, scale: 0.98 }}
         transition={{ duration: 0.2, ease: EASE_ARCHITECTURAL }}
         onClick={(e) => e.stopPropagation()}
-        className={`bg-[#292B27] border border-[#353734] rounded-2xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 md:p-8 shadow-2xl text-[#DFE2E2] ${
+        className={`bg-[#292B27] border border-[#353734] rounded-2xl w-full max-h-[88vh] flex flex-col shadow-2xl text-[#DFE2E2] overflow-hidden ${
           showEmbeddedForm ? 'max-w-2xl' : 'max-w-lg'
         }`}
       >
-        <div className="flex items-start justify-between gap-4 mb-5 sm:mb-6">
+        <div className="p-5 sm:p-6 border-b border-[#353734] bg-[#292B27] shrink-0 flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-xs font-mono text-[#D4FF3A] mb-1">
               {course.title} · {course.date_range}
@@ -136,6 +136,7 @@ export function WaitlistModal({ course, onClose, onSuccess }: WaitlistModalProps
           </button>
         </div>
 
+        <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4">
         {showEmbeddedForm ? (
           <div className="space-y-4">
             <div className="rounded-xl border border-[#353734] bg-[#222320] overflow-hidden">
@@ -167,7 +168,7 @@ export function WaitlistModal({ course, onClose, onSuccess }: WaitlistModalProps
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form id="waitlist-form" onSubmit={handleSubmit} className="space-y-4">
             {externalFormUrl && (
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#353734] text-xs">
                 <span className="text-[#A2A6A0]">Quick waitlist form</span>
@@ -306,24 +307,28 @@ export function WaitlistModal({ course, onClose, onSuccess }: WaitlistModalProps
             </div>
 
             {error && <p className="text-sm text-[#FF7B7B]">{error}</p>}
-
-            <div className="pt-2 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3">
-              <button
-                type="button"
-                onClick={onClose}
-                className="min-h-[44px] px-4 py-2.5 text-sm font-medium rounded-full border border-[#353734] text-[#A2A6A0] hover:text-white cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="min-h-[44px] px-6 py-2.5 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] disabled:opacity-60 transition-colors cursor-pointer"
-              >
-                {submitting ? 'Saving...' : 'Join the waitlist'}
-              </button>
-            </div>
           </form>
+        )}
+        </div>
+
+        {!showEmbeddedForm && (
+          <div className="p-4 sm:p-5 border-t border-[#353734] bg-[#292B27] shrink-0 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[44px] px-5 py-2.5 text-sm font-medium rounded-full border border-[#353734] text-[#A2A6A0] hover:text-white cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="waitlist-form"
+              disabled={submitting}
+              className="min-h-[44px] px-6 py-2.5 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] disabled:opacity-60 transition-colors cursor-pointer"
+            >
+              {submitting ? 'Saving...' : 'Join the waitlist'}
+            </button>
+          </div>
         )}
       </motion.div>
     </motion.div>
@@ -341,24 +346,6 @@ interface AppliedAccessCode {
   paystackFallbackUrl?: string;
 }
 
-interface DepositLookupResult {
-  reference: string;
-  customerName: string;
-  amountFormatted: string;
-  isWaitlisted?: boolean;
-  paymentPlan?: 'full' | 'installment';
-  installmentStage?: 'full' | 'deposit' | 'balance';
-  balanceLabel?: string;
-  installmentSummary?: {
-    balanceKobo: number;
-    balanceFormatted: string;
-    balancePaid: boolean;
-    balanceReference?: string;
-    balancePaidAt?: string;
-    maskedEmail?: string;
-  };
-}
-
 interface EnrollmentModalProps {
   course: CourseDocument;
   cohort: Cohort;
@@ -373,7 +360,6 @@ export function EnrollmentModal({
   onClose,
   onOpenPolicy,
 }: EnrollmentModalProps) {
-  const [modalMode, setModalMode] = useState<'new' | 'balance'>('new');
   const [codeInput, setCodeInput] = useState('');
   const [checkingCode, setCheckingCode] = useState(false);
   const [codeError, setCodeError] = useState('');
@@ -388,13 +374,6 @@ export function EnrollmentModal({
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-
-  // Part 2 Installment Balance state
-  const [depositRefInput, setDepositRefInput] = useState('');
-  const [balanceEmail, setBalanceEmail] = useState('');
-  const [lookingUpDeposit, setLookingUpDeposit] = useState(false);
-  const [depositLookupError, setDepositLookupError] = useState('');
-  const [depositLookup, setDepositLookup] = useState<DepositLookupResult | null>(null);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -461,7 +440,6 @@ export function EnrollmentModal({
         return;
       }
 
-      // Direct Firestore single-doc fallback when running purely client-side
       const { doc: firestoreDoc, getDoc } = await import('firebase/firestore');
       const { db } = await import('../lib/firebase');
       const snap = await getDoc(firestoreDoc(db, 'accessCodes', normalized));
@@ -553,7 +531,6 @@ export function EnrollmentModal({
         return;
       }
 
-      // If API isn't mounted locally, only allow verified static URL if explicitly present
       const fallbackUrl = appliedCode
         ? appliedCode.paystackFallbackUrl
         : course.pricing.paystack_standard_url;
@@ -565,126 +542,6 @@ export function EnrollmentModal({
       setError(
         data?.message ||
           'Paystack checkout is not configured yet. Please contact Foundry support or check back shortly.'
-      );
-    } catch {
-      setError('Unable to reach checkout server. Please try again in a moment.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleLookupDeposit = async () => {
-    const cleanRef = depositRefInput.trim();
-    setDepositLookupError('');
-    setError('');
-    if (!/^[a-zA-Z0-9_.-]{4,100}$/.test(cleanRef)) {
-      setDepositLookupError('Enter your Paystack deposit reference (from your initial receipt).');
-      return;
-    }
-
-    setLookingUpDeposit(true);
-    setDepositLookup(null);
-    try {
-      const response = await fetch('/api/paystack/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reference: cleanRef, courseId: course.id }),
-      });
-      const rawText = await response.text();
-      let data: {
-        configured?: boolean;
-        verified?: boolean;
-        message?: string;
-        transaction?: DepositLookupResult & { courseId?: string };
-      } | null = null;
-      try {
-        data = JSON.parse(rawText);
-      } catch {
-        data = null;
-      }
-
-      if (!data) {
-        setDepositLookupError('Unable to reach verification service right now.');
-        return;
-      }
-      if (data.configured === false) {
-        setDepositLookupError(
-          data.message || 'Paystack verification is not configured on this server yet.'
-        );
-        return;
-      }
-      if (!data.verified || !data.transaction) {
-        setDepositLookupError(
-          data.message || 'We could not find a verified Paystack deposit with that reference.'
-        );
-        return;
-      }
-      if (data.transaction.courseId && data.transaction.courseId !== course.id) {
-        setDepositLookupError('That Paystack deposit reference belongs to a different course.');
-        return;
-      }
-
-      setDepositLookup(data.transaction);
-      setDepositRefInput(data.transaction.reference);
-    } catch {
-      setDepositLookupError('Network error while checking deposit reference.');
-    } finally {
-      setLookingUpDeposit(false);
-    }
-  };
-
-  const handleBalanceSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    const cleanRef = depositRefInput.trim();
-    const cleanEmail = balanceEmail.trim();
-    if (!/^[a-zA-Z0-9_.-]{4,100}$/.test(cleanRef)) {
-      setError('Enter your valid Paystack deposit reference.');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setError('Enter the email address used for your initial deposit payment.');
-      return;
-    }
-    if (!acceptedTerms) {
-      setError('Please confirm that you accept the Terms of Enrollment and Privacy Policy.');
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const response = await fetch('/api/paystack/initialize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'balance',
-          courseId: course.id,
-          cohortId: cohort.id,
-          depositReference: cleanRef,
-          email: cleanEmail,
-          acceptedTerms: true,
-        }),
-      });
-      const rawText = await response.text();
-      let data: {
-        checkoutUrl?: string;
-        message?: string;
-        error?: string;
-      } | null = null;
-      try {
-        data = JSON.parse(rawText);
-      } catch {
-        data = null;
-      }
-
-      if (data?.checkoutUrl && isExternalUrl(data.checkoutUrl)) {
-        window.location.assign(data.checkoutUrl);
-        return;
-      }
-      setError(
-        data?.error ||
-          data?.message ||
-          'Unable to start second-installment Paystack checkout right now.'
       );
     } catch {
       setError('Unable to reach checkout server. Please try again in a moment.');
@@ -723,15 +580,6 @@ export function EnrollmentModal({
       ? `Pay ${appliedCode.amountLabel} deposit today${appliedCode.balanceLabel ? ` · ${appliedCode.balanceLabel} balance due before Week 2` : ''}.`
       : 'Waitlist early-bird rate unlocked for one-time full payment.';
 
-  const depositAlreadySettled = Boolean(
-    depositLookup &&
-      (depositLookup.paymentPlan !== 'installment' ||
-        depositLookup.installmentStage === 'balance' ||
-        depositLookup.installmentSummary?.balancePaid)
-  );
-  const dueBalanceFormatted =
-    depositLookup?.installmentSummary?.balanceFormatted || depositLookup?.balanceLabel || '';
-
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -750,9 +598,9 @@ export function EnrollmentModal({
         exit={{ opacity: 0, y: 8, scale: 0.98 }}
         transition={{ duration: 0.2, ease: EASE_ARCHITECTURAL }}
         onClick={(e) => e.stopPropagation()}
-        className="bg-[#292B27] border border-[#353734] rounded-2xl max-w-xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 md:p-8 shadow-2xl text-[#DFE2E2]"
+        className="bg-[#292B27] border border-[#353734] rounded-2xl max-w-xl w-full max-h-[88vh] flex flex-col shadow-2xl text-[#DFE2E2] overflow-hidden"
       >
-        <div className="flex items-start justify-between gap-4 mb-5">
+        <div className="p-5 sm:p-6 border-b border-[#353734] bg-[#292B27] shrink-0 flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-xs font-mono text-[#D4FF3A] mb-1 tabular-nums">
               {course.title} · {course.date_range}
@@ -771,224 +619,8 @@ export function EnrollmentModal({
           </button>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Checkout mode"
-          className="grid grid-cols-2 gap-1 p-1 mb-5 rounded-xl border border-[#353734] bg-[#222320]"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={modalMode === 'new'}
-            onClick={() => {
-              setModalMode('new');
-              setError('');
-            }}
-            className={`min-h-[38px] px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-              modalMode === 'new'
-                ? 'bg-[#D4FF3A] text-[#222320] font-semibold'
-                : 'text-[#A2A6A0] hover:text-white'
-            }`}
-          >
-            New Enrollment
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={modalMode === 'balance'}
-            onClick={() => {
-              setModalMode('balance');
-              setError('');
-            }}
-            className={`min-h-[38px] px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-              modalMode === 'balance'
-                ? 'bg-[#D4FF3A] text-[#222320] font-semibold'
-                : 'text-[#A2A6A0] hover:text-white'
-            }`}
-          >
-            Pay 2nd Installment
-          </button>
-        </div>
-
-        {modalMode === 'balance' ? (
-          <form onSubmit={handleBalanceSubmit} className="space-y-5">
-            <div className="p-4 rounded-xl border border-[#353734] bg-[#222320] space-y-2">
-              <p className="text-[11px] font-mono text-[#D4FF3A]">PART 2 BALANCE SETTLEMENT</p>
-              <p className="text-xs text-[#A2A6A0] leading-relaxed">
-                Paid an installment deposit earlier? Enter your Paystack deposit reference and the
-                email address from your original receipt. Your remaining balance is calculated
-                automatically from your verified plan.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-xs font-medium text-[#DFE2E2]" htmlFor="bal-ref">
-                Paystack deposit reference
-              </label>
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                <input
-                  id="bal-ref"
-                  type="text"
-                  required
-                  value={depositRefInput}
-                  onChange={(e) => {
-                    setDepositRefInput(e.target.value);
-                    setDepositLookup(null);
-                    setDepositLookupError('');
-                  }}
-                  placeholder="e.g. T1234567890"
-                  className={`${inputClass} font-mono`}
-                />
-                <button
-                  type="button"
-                  disabled={lookingUpDeposit || !depositRefInput.trim()}
-                  onClick={() => void handleLookupDeposit()}
-                  className="min-h-[42px] px-4 py-2 text-xs font-semibold rounded-xl border border-[#D4FF3A] text-[#D4FF3A] hover:bg-[#D4FF3A] hover:text-[#222320] disabled:opacity-50 transition-colors cursor-pointer shrink-0 inline-flex items-center justify-center gap-1.5"
-                >
-                  {lookingUpDeposit && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>{lookingUpDeposit ? 'Checking...' : 'Look Up Deposit'}</span>
-                </button>
-              </div>
-              {depositLookupError && <p className="text-xs text-[#FF7B7B]">{depositLookupError}</p>}
-            </div>
-
-            {depositLookup && (
-              <div
-                className={`p-4 rounded-xl border space-y-2 ${
-                  depositAlreadySettled
-                    ? 'border-[#D4FF3A] bg-[#2A2F1E]'
-                    : 'border-[#D4FF3A]/60 bg-[#222320]'
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#D4FF3A] shrink-0" />
-                    <span className="text-xs font-mono text-[#D4FF3A]">
-                      {depositAlreadySettled ? 'ALREADY PAID IN FULL' : 'DEPOSIT VERIFIED'}
-                    </span>
-                    {depositLookup.isWaitlisted && (
-                      <span className="px-2 py-0.5 rounded-full bg-[#2A2F1E] border border-[#D4FF3A]/50 text-[10px] font-mono text-[#D4FF3A]">
-                        Waitlist Verified
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-xs font-mono text-[#A2A6A0]">
-                    Paid: {depositLookup.amountFormatted}
-                  </span>
-                </div>
-
-                {depositAlreadySettled ? (
-                  <p className="text-xs text-[#DFE2E2] leading-relaxed">
-                    Already Paid in Full ✓
-                    {depositLookup.installmentSummary?.balanceReference
-                      ? ` (Settled via Ref: ${depositLookup.installmentSummary.balanceReference})`
-                      : ' — no remaining balance is owed on this seat.'}
-                  </p>
-                ) : (
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 pt-1">
-                    <div className="text-xs text-[#A2A6A0]">
-                      <p>
-                        Seat holder: <strong className="text-white">{depositLookup.customerName}</strong>
-                      </p>
-                      {depositLookup.installmentSummary?.maskedEmail && (
-                        <p className="text-[11px] font-mono mt-0.5">
-                          Receipt email: {depositLookup.installmentSummary.maskedEmail}
-                        </p>
-                      )}
-                    </div>
-                    <div className="text-right">
-                      <span className="block text-[10px] font-mono text-[#A2A6A0]">
-                        REMAINING BALANCE
-                      </span>
-                      <span className="font-mono text-lg font-semibold text-[#D4FF3A] tabular-nums">
-                        {dueBalanceFormatted}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-medium text-[#DFE2E2] mb-1.5" htmlFor="bal-email">
-                Email address (must match your deposit receipt)
-              </label>
-              <input
-                id="bal-email"
-                type="email"
-                required
-                value={balanceEmail}
-                onChange={(e) => setBalanceEmail(e.target.value)}
-                placeholder="you@domain.com"
-                className={inputClass}
-              />
-            </div>
-
-            <div className="pt-1">
-              <label className="flex items-start gap-2.5 text-xs text-[#A2A6A0] cursor-pointer leading-relaxed">
-                <input
-                  type="checkbox"
-                  checked={acceptedTerms}
-                  onChange={(e) => setAcceptedTerms(e.target.checked)}
-                  className="w-4 h-4 mt-0.5 accent-[#D4FF3A]"
-                />
-                <span>
-                  I confirm I am 18 or older and agree to the{' '}
-                  <button
-                    type="button"
-                    onClick={() => onOpenPolicy('terms')}
-                    className="underline text-[#DFE2E2] hover:text-[#D4FF3A] cursor-pointer"
-                  >
-                    Terms of Enrollment
-                  </button>
-                  ,{' '}
-                  <button
-                    type="button"
-                    onClick={() => onOpenPolicy('refund')}
-                    className="underline text-[#DFE2E2] hover:text-[#D4FF3A] cursor-pointer"
-                  >
-                    Refund Policy
-                  </button>
-                  , and{' '}
-                  <button
-                    type="button"
-                    onClick={() => onOpenPolicy('privacy')}
-                    className="underline text-[#DFE2E2] hover:text-[#D4FF3A] cursor-pointer"
-                  >
-                    Privacy Policy
-                  </button>
-                  . Settling your 2nd installment clears your balance in full.
-                </span>
-              </label>
-            </div>
-
-            {error && <p className="text-sm text-[#FF7B7B]">{error}</p>}
-
-            <div className="pt-2 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3">
-              <button
-                type="button"
-                onClick={onClose}
-                className="min-h-[44px] px-4 py-2.5 text-sm font-medium rounded-full border border-[#353734] text-[#A2A6A0] hover:text-white cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting || depositAlreadySettled}
-                className="min-h-[44px] px-6 py-2.5 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                {submitting
-                  ? 'Opening Paystack...'
-                  : depositAlreadySettled
-                    ? 'Balance Already Settled'
-                    : dueBalanceFormatted
-                      ? `Pay ${dueBalanceFormatted} Balance on Paystack`
-                      : 'Pay Remaining Balance on Paystack'}
-              </button>
-            </div>
-          </form>
-        ) : (
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-5">
+        <form id="enrollment-form" onSubmit={handleSubmit} className="space-y-5">
           {/* Active Pricing Offer Summary */}
           <div
             className={`p-4 rounded-xl border ${
@@ -1183,25 +815,26 @@ export function EnrollmentModal({
           </div>
 
           {error && <p className="text-sm text-[#FF7B7B]">{error}</p>}
-
-          <div className="pt-2 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[44px] px-4 py-2.5 text-sm font-medium rounded-full border border-[#353734] text-[#A2A6A0] hover:text-white cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="min-h-[44px] px-6 py-2.5 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] disabled:opacity-60 transition-colors cursor-pointer"
-            >
-              {submitting ? 'Opening Paystack...' : `Pay ${offerAmount} on Paystack`}
-            </button>
-          </div>
         </form>
-        )}
+        </div>
+
+        <div className="p-4 sm:p-5 border-t border-[#353734] bg-[#292B27] shrink-0 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[44px] px-5 py-2.5 text-sm font-medium rounded-full border border-[#353734] text-[#A2A6A0] hover:text-white cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="enrollment-form"
+            disabled={submitting}
+            className="min-h-[44px] px-6 py-2.5 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] disabled:opacity-60 transition-colors cursor-pointer"
+          >
+            {submitting ? 'Opening Paystack...' : `Pay ${offerAmount} on Paystack`}
+          </button>
+        </div>
       </motion.div>
     </motion.div>
   );

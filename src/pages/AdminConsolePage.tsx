@@ -991,9 +991,45 @@ export function AdminConsolePage() {
       </header>
 
       <main className="max-w-[1280px] mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6 sm:space-y-8">
+        {/* Architectural Metrics Bar */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+          <div className="bg-[#242622] border border-[#353734] rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+            <p className="text-[11px] font-mono text-[#A2A6A0] uppercase tracking-wider mb-1">
+              Confirmed Seats
+            </p>
+            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+              {adminEnrollments.length}
+            </p>
+          </div>
+          <div className="bg-[#242622] border border-[#353734] rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+            <p className="text-[11px] font-mono text-[#A2A6A0] uppercase tracking-wider mb-1">
+              Active Access Codes
+            </p>
+            <p className="font-display text-2xl sm:text-3xl font-bold text-[#D4FF3A] tabular-nums">
+              {adminAccessCodes.filter((c) => c.active).length}
+            </p>
+          </div>
+          <div className="bg-[#242622] border border-[#353734] rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+            <p className="text-[11px] font-mono text-[#A2A6A0] uppercase tracking-wider mb-1">
+              Waitlist Signups
+            </p>
+            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+              {adminWaitlists.length}
+            </p>
+          </div>
+          <div className="bg-[#242622] border border-[#353734] rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+            <p className="text-[11px] font-mono text-[#A2A6A0] uppercase tracking-wider mb-1">
+              Cohort Capacity
+            </p>
+            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+              {draftCohort.seatsLeft} / {draftCohort.capacity}
+            </p>
+          </div>
+        </div>
+
         {/* Top Sub-Navigation & Seed Control */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[#292B27] border border-[#353734] rounded-2xl p-4 sm:p-5">
-          <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 bg-[#222320] border border-[#353734] rounded-xl w-full lg:w-auto">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[#242622] border border-[#353734] rounded-2xl p-4 sm:p-5 shadow-xl">
+          <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 p-1.5 bg-[#1C1D1B] border border-[#353734] rounded-xl w-full lg:w-auto">
             {(
               [
                 { id: 'courses', label: `Courses CMS (${courses.length})` },
@@ -1006,10 +1042,10 @@ export function AdminConsolePage() {
                 key={sub.id}
                 type="button"
                 onClick={() => setAdminSubTab(sub.id)}
-                className={`px-2.5 sm:px-3.5 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer text-center ${
+                className={`px-3 sm:px-4 py-2.5 text-xs font-medium rounded-lg transition-all cursor-pointer text-center ${
                   adminSubTab === sub.id
-                    ? 'bg-[#D4FF3A] text-[#222320] font-semibold'
-                    : 'text-[#A2A6A0] hover:text-white'
+                    ? 'bg-[#D4FF3A] text-[#222320] font-semibold shadow-md'
+                    : 'text-[#A2A6A0] hover:text-white hover:bg-[#292B27]'
                 }`}
               >
                 {sub.label}
@@ -1021,7 +1057,7 @@ export function AdminConsolePage() {
             type="button"
             onClick={() => void handleSeedSync()}
             disabled={syncingSeed}
-            className="w-full lg:w-auto px-4 py-2.5 text-xs font-semibold rounded-full border border-[#D4FF3A] text-[#D4FF3A] hover:bg-[#D4FF3A] hover:text-[#222320] transition-colors cursor-pointer text-center whitespace-normal sm:whitespace-nowrap"
+            className="w-full lg:w-auto px-5 py-2.5 text-xs font-semibold rounded-full border border-[#D4FF3A] text-[#D4FF3A] hover:bg-[#D4FF3A] hover:text-[#222320] transition-colors cursor-pointer text-center whitespace-normal sm:whitespace-nowrap"
           >
             {syncingSeed
               ? 'Syncing...'
