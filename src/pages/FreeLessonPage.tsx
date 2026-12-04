@@ -13,7 +13,7 @@ import {
 } from '../components/MotionPrimitives';
 import { useFoundry } from '../context/FoundryContext';
 import { CHECKLIST_ITEMS } from '../data/seedData';
-import { resolveCourseCohort } from '../types/foundry';
+import { getCourseStatusBadge, resolveCourseCohort } from '../types/foundry';
 import { downloadAiSlopChecklist } from '../utils/checklistDownload';
 import { isExternalUrl, safeExternalHref } from '../utils/url';
 import type { AppRoute } from '../components/Layout';
@@ -644,8 +644,8 @@ export function FreeLessonPage({
         <section className="relative overflow-hidden bg-[#D4FF3A] text-[#222320] rounded-2xl sm:rounded-3xl p-6 sm:p-8 md:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-6 sm:gap-8">
           <SurfaceDitherPattern variant="lime" />
           <div className="relative z-10 max-w-xl">
-            <p className="text-xs font-mono text-[#222320]/80 font-medium mb-2">
-              Ready to build the full system?
+            <p className="text-xs font-mono text-[#222320]/80 font-medium mb-2 tabular-nums">
+              {getCourseStatusBadge(parentCourse, parentCohort)}
             </p>
             <h2 className="font-display text-2xl md:text-3xl font-bold tracking-tight mb-2">
               {parentCourse.title}

@@ -167,7 +167,7 @@ export function Layout({ route, onNavigate, children }: LayoutProps) {
       <main className="relative z-10 flex-1">{children}</main>
 
       {/* Editorial Charcoal Footer */}
-      <footer className="relative z-10 border-t border-[#353734] bg-[#222320]/95 mt-14 sm:mt-20">
+      <footer className="relative z-[5] border-t border-[#353734] bg-[#222320]/95 mt-14 sm:mt-20">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 sm:py-14 grid grid-cols-1 md:grid-cols-12 gap-8 sm:gap-10">
           <div className="md:col-span-5 space-y-4">
             <div className="inline-flex items-center gap-1.5 font-display text-lg font-semibold text-white">

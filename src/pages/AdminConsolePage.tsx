@@ -2821,11 +2821,11 @@ export function AdminConsolePage() {
                     }}
                     className={inputClass}
                   >
-                    <option value="waitlist">waitlist</option>
-                    <option value="early_bird">early_bird</option>
-                    <option value="standard">standard</option>
-                    <option value="self_paced">self_paced</option>
-                    <option value="closed">closed</option>
+                    <option value="waitlist">waitlist — Waitlist Open</option>
+                    <option value="early_bird">early_bird — Early-Bird Registration Open</option>
+                    <option value="standard">standard — Registration Open (Standard)</option>
+                    <option value="self_paced">self_paced — Self-Paced (Start Anytime)</option>
+                    <option value="closed">closed — Registration Closed (In Session)</option>
                   </select>
                 </div>
                 <div>

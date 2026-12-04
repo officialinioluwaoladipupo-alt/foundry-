@@ -317,8 +317,8 @@ export function getDynamicCtaCopy(course: CourseDocument, cohort?: Cohort): Dyna
 
   if (isSoldOut) {
     return {
-      navLabel: `Join Cohort ${nextNum} Waitlist`,
-      primaryLabel: `Join Cohort ${nextNum} Waitlist`,
+      navLabel: `Cohort ${cohortNum} Full · Waitlist`,
+      primaryLabel: `Cohort ${cohortNum} Full · Join Cohort ${nextNum} Waitlist`,
       primaryActionType: 'closed_waitlist',
       primaryExternalUrl: course.pricing.waitlist_url,
       secondaryLabel: 'Watch Free Lesson →',
@@ -348,9 +348,9 @@ export function getDynamicCtaCopy(course: CourseDocument, cohort?: Cohort): Dyna
         course.status === 'early_bird' &&
         Boolean(course.pricing.ngn_early_bird?.trim()) &&
         (!cohort || (cohort.earlyBird?.active !== false && (cohort.earlyBird?.seatsLeft ?? 1) > 0));
-      const displayPrice = earlyBirdActive
-        ? course.pricing.ngn_early_bird
-        : course.pricing.ngn_standard;
+      const displayPrice = (
+        earlyBirdActive ? course.pricing.ngn_early_bird : course.pricing.ngn_standard
+      )?.trim();
       const seatsNote =
         cohort && course.delivery_mode === 'live_cohort'
           ? `${cohort.seatsLeft} of ${cohort.capacity} seats remaining`
@@ -358,9 +358,14 @@ export function getDynamicCtaCopy(course: CourseDocument, cohort?: Cohort): Dyna
       const checkoutHint = course.pricing.show_installments
         ? '2-part deposit or course codes available at checkout.'
         : 'Have a waitlist or installment code? Enter it during checkout.';
+      const statePrefix = earlyBirdActive ? 'Early-Bird Open' : 'Registration Open';
       return {
-        navLabel: `Enroll in Cohort ${cohortNum}`,
-        primaryLabel: `Reserve Cohort ${cohortNum} Seat — ${displayPrice}`,
+        navLabel: earlyBirdActive
+          ? `Early-Bird Open · Cohort ${cohortNum}`
+          : `Registration Open · Cohort ${cohortNum}`,
+        primaryLabel: displayPrice
+          ? `${statePrefix} · Reserve Seat (${displayPrice})`
+          : `${statePrefix} · Reserve Cohort ${cohortNum} Seat`,
         primaryActionType: earlyBirdActive ? 'enroll_early' : 'enroll_standard',
         primaryExternalUrl: '',
         secondaryLabel: 'Watch Free Lesson →',
@@ -378,9 +383,12 @@ export function getDynamicCtaCopy(course: CourseDocument, cohort?: Cohort): Dyna
     case 'self_paced': {
       const gumroadUrl = course.pricing.gumroad_url?.trim() || '';
       const hasGumroad = /^https?:\/\//i.test(gumroadUrl);
+      const standardPrice = course.pricing.ngn_standard?.trim();
       return {
-        navLabel: 'Get Instant Access',
-        primaryLabel: `Enroll Now — ${course.pricing.ngn_standard}`,
+        navLabel: 'Self-Paced · Start Anytime',
+        primaryLabel: standardPrice
+          ? `Self-Paced · Enroll Now (${standardPrice})`
+          : 'Self-Paced · Get Instant Access',
         primaryActionType: 'self_paced',
         primaryExternalUrl: '',
         secondaryLabel: 'Watch Free Lesson →',
@@ -398,14 +406,14 @@ export function getDynamicCtaCopy(course: CourseDocument, cohort?: Cohort): Dyna
     }
     case 'closed':
       return {
-        navLabel: 'Join Next Waitlist',
-        primaryLabel: `Join Cohort ${nextNum} / Self-Paced Waitlist`,
+        navLabel: 'Closed · Join Waitlist',
+        primaryLabel: `Registration Closed · Join Cohort ${nextNum} Waitlist`,
         primaryActionType: 'closed_waitlist',
         primaryExternalUrl: course.pricing.waitlist_url,
         secondaryLabel: 'Browse Free Lessons →',
         secondaryRoute: 'lessons',
         secondaryExternalUrl: '',
-        microCopy: `Cohort ${cohortNum} is currently in session. ${course.next_release_note}.`,
+        microCopy: `Cohort ${cohortNum} is currently closed / in session. ${course.next_release_note}.`,
       };
   }
 }
@@ -427,7 +435,7 @@ export function getCourseStatusBadge(course: CourseDocument, cohort?: Cohort): s
     case 'self_paced':
       return 'SELF-PACED EDITION · START ANYTIME';
     case 'closed':
-      return `COHORT ${course.cohort_number ?? 1} IN SESSION · ${course.next_release_note.toUpperCase()}`;
+      return `REGISTRATION CLOSED · COHORT ${course.cohort_number ?? 1} IN SESSION${course.next_release_note ? ` · ${course.next_release_note.toUpperCase()}` : ''}`;
   }
 }
 

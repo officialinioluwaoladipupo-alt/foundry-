@@ -13,7 +13,7 @@ import {
 } from '../components/MotionPrimitives';
 import { StudioImage } from '../components/StudioImage';
 import { useFoundry } from '../context/FoundryContext';
-import { getLiveSeatsCopy, resolveCourseCohort } from '../types/foundry';
+import { getCourseStatusBadge, getLiveSeatsCopy, resolveCourseCohort } from '../types/foundry';
 import { isExternalUrl } from '../utils/url';
 import type { AppRoute, PolicySection } from '../components/Layout';
 
@@ -88,13 +88,14 @@ export function CourseDetailPage({
     (course.status === 'early_bird' || course.status === 'standard') &&
     Boolean(cohort && (cohort.status === 'full' || cohort.seatsLeft <= 0));
   const seatsCopy = getLiveSeatsCopy(course, cohort);
+  const statusBadge = getCourseStatusBadge(course, cohort);
   const earlyBirdActive =
     course.status === 'early_bird' &&
     Boolean(course.pricing.ngn_early_bird?.trim()) &&
     (!cohort || (cohort.earlyBird?.active !== false && (cohort.earlyBird?.seatsLeft ?? 1) > 0));
   const kickerText = isLiveCohort
-    ? `COHORT ${course.cohort_number ?? 1} · ${course.date_range} · ${course.duration_label} · ${course.format_label}${seatsCopy ? ` · ${seatsCopy}` : ''}`
-    : `SELF-PACED · INSTANT ACCESS · ${course.duration_label}`;
+    ? `${statusBadge} · ${course.duration_label} · ${course.format_label}${seatsCopy ? ` · ${seatsCopy}` : ''}`
+    : `${statusBadge} · ${course.duration_label}`;
 
   const pricingHeading =
     isLiveCohort && course.cohort_number
@@ -389,9 +390,17 @@ export function CourseDetailPage({
                 }
                 className="w-full py-2.5 px-4 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
               >
-                {course.status === 'waitlist' || course.status === 'closed' || isSoldOut
-                  ? `Join Cohort ${isSoldOut ? course.next_cohort_number ?? (course.cohort_number ?? 1) + 1 : course.cohort_number ?? 1} Waitlist`
-                  : `Reserve Seat — ${earlyBirdActive ? course.pricing.ngn_early_bird : course.pricing.ngn_standard}`}
+                {isSoldOut
+                  ? `Cohort ${course.cohort_number ?? 1} Full · Join Cohort ${course.next_cohort_number ?? (course.cohort_number ?? 1) + 1} Waitlist`
+                  : course.status === 'closed'
+                    ? `Registration Closed · Join Cohort ${course.next_cohort_number ?? (course.cohort_number ?? 1) + 1} Waitlist`
+                    : course.status === 'waitlist'
+                      ? `Join Cohort ${course.cohort_number ?? 1} Waitlist`
+                      : course.status === 'self_paced'
+                        ? `Self-Paced · Enroll Now (${course.pricing.ngn_standard})`
+                        : earlyBirdActive
+                          ? `Early-Bird Open · Reserve Seat (${course.pricing.ngn_early_bird})`
+                          : `Registration Open · Reserve Seat (${course.pricing.ngn_standard})`}
               </button>
             </div>
 

@@ -274,57 +274,59 @@ function FoundryShell() {
   const routeKey = `${route}:${route === 'course' ? selectedCourseSlug : ''}:${route === 'lesson' ? selectedLessonSlug : ''}:${route === 'policies' ? policySection : ''}`;
 
   return (
-    <Layout route={route} onNavigate={navigate}>
-      <AnimatePresence mode="wait">
-        <PageTransition routeKey={routeKey}>
-          {route === 'home' && (
-            <HomePage
-              onNavigate={navigate}
-              onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
-              onEnroll={(courseId) => setEnrollCourseId(courseId)}
-            />
-          )}
-          {route === 'courses' && (
-            <CoursesPage
-              onNavigate={navigate}
-              onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
-              onEnroll={(courseId) => setEnrollCourseId(courseId)}
-            />
-          )}
-          {route === 'course' && (
-            <CourseDetailPage
-              courseSlug={selectedCourseSlug}
-              onNavigate={navigate}
-              onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
-              onEnroll={(courseId) => setEnrollCourseId(courseId)}
-            />
-          )}
-          {(route === 'lessons' || route === 'lesson') && (
-            <FreeLessonPage
-              mode={route === 'lessons' ? 'index' : 'detail'}
-              lessonSlug={selectedLessonSlug}
-              onNavigate={navigate}
-              onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
-              onEnroll={(courseId) => setEnrollCourseId(courseId)}
-            />
-          )}
-          {route === 'about' && <AboutPage onNavigate={navigate} />}
-          {route === 'community' && <CommunityPortalPage onNavigate={navigate} />}
-          {route === 'waitlist-thank-you' && (
-            <WaitlistThankYouPage courseSlug={selectedCourseSlug} onNavigate={navigate} />
-          )}
-          {route === 'onboarding' && (
-            <OnboardingPage courseSlug={selectedCourseSlug} onNavigate={navigate} />
-          )}
-          {route === 'policies' && (
-            <PoliciesPage
-              activeSection={policySection}
-              onSelectSection={(section) => navigate('policies', { policy: section })}
-            />
-          )}
-          {route === 'not-found' && <NotFoundPage onNavigate={navigate} />}
-        </PageTransition>
-      </AnimatePresence>
+    <>
+      <Layout route={route} onNavigate={navigate}>
+        <AnimatePresence mode="wait">
+          <PageTransition routeKey={routeKey}>
+            {route === 'home' && (
+              <HomePage
+                onNavigate={navigate}
+                onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
+                onEnroll={(courseId) => setEnrollCourseId(courseId)}
+              />
+            )}
+            {route === 'courses' && (
+              <CoursesPage
+                onNavigate={navigate}
+                onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
+                onEnroll={(courseId) => setEnrollCourseId(courseId)}
+              />
+            )}
+            {route === 'course' && (
+              <CourseDetailPage
+                courseSlug={selectedCourseSlug}
+                onNavigate={navigate}
+                onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
+                onEnroll={(courseId) => setEnrollCourseId(courseId)}
+              />
+            )}
+            {(route === 'lessons' || route === 'lesson') && (
+              <FreeLessonPage
+                mode={route === 'lessons' ? 'index' : 'detail'}
+                lessonSlug={selectedLessonSlug}
+                onNavigate={navigate}
+                onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
+                onEnroll={(courseId) => setEnrollCourseId(courseId)}
+              />
+            )}
+            {route === 'about' && <AboutPage onNavigate={navigate} />}
+            {route === 'community' && <CommunityPortalPage onNavigate={navigate} />}
+            {route === 'waitlist-thank-you' && (
+              <WaitlistThankYouPage courseSlug={selectedCourseSlug} onNavigate={navigate} />
+            )}
+            {route === 'onboarding' && (
+              <OnboardingPage courseSlug={selectedCourseSlug} onNavigate={navigate} />
+            )}
+            {route === 'policies' && (
+              <PoliciesPage
+                activeSection={policySection}
+                onSelectSection={(section) => navigate('policies', { policy: section })}
+              />
+            )}
+            {route === 'not-found' && <NotFoundPage onNavigate={navigate} />}
+          </PageTransition>
+        </AnimatePresence>
+      </Layout>
 
       <AnimatePresence>
         {waitlistCourse && (
@@ -362,7 +364,7 @@ function FoundryShell() {
           />
         )}
       </AnimatePresence>
-    </Layout>
+    </>
   );
 }
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ExternalLink, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useFoundry } from '../context/FoundryContext';
@@ -16,6 +17,7 @@ interface WaitlistModalProps {
 let activeModalLockCount = 0;
 let savedBodyOverflow = '';
 let savedHtmlOverflow = '';
+let savedHtmlOverscroll = '';
 
 function toEmbeddableFormUrl(rawUrl: string): string {
   try {
@@ -50,8 +52,10 @@ function useModalA11y(
     if (activeModalLockCount === 0) {
       savedBodyOverflow = document.body.style.overflow;
       savedHtmlOverflow = document.documentElement.style.overflow;
+      savedHtmlOverscroll = document.documentElement.style.overscrollBehavior;
       document.body.style.overflow = 'hidden';
       document.documentElement.style.overflow = 'hidden';
+      document.documentElement.style.overscrollBehavior = 'none';
     }
     activeModalLockCount += 1;
 
@@ -117,6 +121,7 @@ function useModalA11y(
       if (activeModalLockCount === 0) {
         document.body.style.overflow = savedBodyOverflow;
         document.documentElement.style.overflow = savedHtmlOverflow;
+        document.documentElement.style.overscrollBehavior = savedHtmlOverscroll;
         if (previousActive && typeof previousActive.focus === 'function') {
           previousActive.focus();
         }
@@ -178,14 +183,14 @@ export function WaitlistModal({ course, onClose, onSuccess }: WaitlistModalProps
   const inputClass =
     'w-full px-3.5 py-2.5 text-sm rounded-xl border border-[#353734] bg-[#222320] text-[#DFE2E2] placeholder:text-[#7A7E78] focus:border-[#D4FF3A] focus:outline-none';
 
-  return (
+  const modalContent = (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.18 }}
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs overscroll-contain flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm overscroll-contain touch-none flex items-center justify-center p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="waitlist-modal-title"
@@ -198,7 +203,7 @@ export function WaitlistModal({ course, onClose, onSuccess }: WaitlistModalProps
         exit={{ opacity: 0, y: 8, scale: 0.98 }}
         transition={{ duration: 0.2, ease: EASE_ARCHITECTURAL }}
         onClick={(e) => e.stopPropagation()}
-        className={`bg-[#292B27] border border-[#353734] rounded-2xl w-full max-h-[88dvh] flex flex-col shadow-2xl text-[#DFE2E2] overflow-hidden outline-none ${
+        className={`bg-[#292B27] border border-[#353734] rounded-2xl w-full max-h-[90dvh] flex flex-col shadow-2xl text-[#DFE2E2] overflow-hidden outline-none ${
           showEmbeddedForm ? 'max-w-2xl' : 'max-w-lg'
         }`}
       >
@@ -221,7 +226,7 @@ export function WaitlistModal({ course, onClose, onSuccess }: WaitlistModalProps
           </button>
         </div>
 
-        <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain flex-1 space-y-4">
+        <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain touch-pan-y min-h-0 flex-1 space-y-4">
         {showEmbeddedForm ? (
           <div className="space-y-4">
             <div className="rounded-xl border border-[#353734] bg-[#222320] overflow-hidden">
@@ -418,6 +423,8 @@ export function WaitlistModal({ course, onClose, onSuccess }: WaitlistModalProps
       </motion.div>
     </motion.div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }
 
 interface AppliedAccessCode {
@@ -726,14 +733,14 @@ export function EnrollmentModal({
         ? `Early-bird rate (${course.pricing.ngn_standard} standard) · ${course.format_label}, private course group, and final showcase.`
         : `Full seat access · ${course.format_label}, private course group, and final showcase.`;
 
-  return (
+  const modalContent = (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.18 }}
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs overscroll-contain flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm overscroll-contain touch-none flex items-center justify-center p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="enroll-modal-title"
@@ -746,7 +753,7 @@ export function EnrollmentModal({
         exit={{ opacity: 0, y: 8, scale: 0.98 }}
         transition={{ duration: 0.2, ease: EASE_ARCHITECTURAL }}
         onClick={(e) => e.stopPropagation()}
-        className="bg-[#292B27] border border-[#353734] rounded-2xl max-w-xl w-full max-h-[88dvh] flex flex-col shadow-2xl text-[#DFE2E2] overflow-hidden outline-none"
+        className="bg-[#292B27] border border-[#353734] rounded-2xl max-w-xl w-full max-h-[90dvh] flex flex-col shadow-2xl text-[#DFE2E2] overflow-hidden outline-none"
       >
         <div className="p-5 sm:p-6 border-b border-[#353734] bg-[#292B27] shrink-0 flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -767,7 +774,7 @@ export function EnrollmentModal({
           </button>
         </div>
 
-        <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain flex-1 space-y-5">
+        <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain touch-pan-y min-h-0 flex-1 space-y-5">
         {isSoldOut ? (
           <div className="rounded-2xl border border-[#D4FF3A]/45 bg-[#222320] p-5 sm:p-6 space-y-4">
             <p className="text-xs font-mono text-[#D4FF3A]">COHORT {course.cohort_number ?? 1} FULL</p>
@@ -1052,4 +1059,6 @@ export function EnrollmentModal({
       </motion.div>
     </motion.div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }

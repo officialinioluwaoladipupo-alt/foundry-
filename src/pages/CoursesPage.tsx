@@ -10,9 +10,9 @@ import {
 } from '../components/MotionPrimitives';
 import { useFoundry } from '../context/FoundryContext';
 import {
+  getCourseStatusBadge,
   getLiveSeatsCopy,
   resolveCourseCohort,
-  type CourseDocument,
 } from '../types/foundry';
 import type { AppRoute } from '../components/Layout';
 
@@ -23,16 +23,6 @@ interface CoursesPageProps {
   ) => void;
   onWaitlist: (courseId: string) => void;
   onEnroll: (courseId: string) => void;
-}
-
-function getDirectoryStatusLabel(course: CourseDocument): string {
-  if (course.delivery_mode === 'self_paced' || course.status === 'self_paced') {
-    return 'Self-Paced Edition';
-  }
-  if (course.cohort_number && course.date_range) {
-    return `Cohort ${course.cohort_number}: ${course.date_range}`;
-  }
-  return `Launching ${course.launch_window}`;
 }
 
 export function CoursesPage({ onNavigate, onWaitlist, onEnroll }: CoursesPageProps) {
@@ -62,7 +52,7 @@ export function CoursesPage({ onNavigate, onWaitlist, onEnroll }: CoursesPagePro
         {orderedCourses.map((course, idx) => {
           const cohort = resolveCourseCohort(course, cohorts);
           const seatsCopy = getLiveSeatsCopy(course, cohort);
-          const statusLabel = getDirectoryStatusLabel(course);
+          const statusLabel = getCourseStatusBadge(course, cohort);
           const isSoldOut =
             course.delivery_mode === 'live_cohort' &&
             (course.status === 'early_bird' || course.status === 'standard') &&
