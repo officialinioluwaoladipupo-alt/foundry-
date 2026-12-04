@@ -2,6 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import { STUDIO_IMAGES } from '../assets/studioAssets';
 import { StudioImage } from '../components/StudioImage';
 import { useFoundry } from '../context/FoundryContext';
+import { safeExternalHref } from '../utils/url';
 import type { AppRoute, PolicySection } from '../components/Layout';
 
 interface CommunityPortalPageProps {
@@ -9,10 +10,6 @@ interface CommunityPortalPageProps {
     route: AppRoute,
     options?: { courseSlug?: string; lessonSlug?: string; policy?: PolicySection }
   ) => void;
-}
-
-function isExternalUrl(url?: string): url is string {
-  return Boolean(url && /^https?:\/\//i.test(url.trim()));
 }
 
 export function CommunityPortalPage({ onNavigate }: CommunityPortalPageProps) {
@@ -42,10 +39,10 @@ export function CommunityPortalPage({ onNavigate }: CommunityPortalPageProps) {
             <li>03 · Get first notice on new cohorts and open-source tools</li>
           </ul>
 
-          {isExternalUrl(siteSettings.community_url) && (
+          {safeExternalHref(siteSettings.community_url) && (
             <div className="mb-6">
               <a
-                href={siteSettings.community_url}
+                href={safeExternalHref(siteSettings.community_url)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors whitespace-normal sm:whitespace-nowrap text-center"

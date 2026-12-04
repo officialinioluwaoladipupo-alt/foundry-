@@ -12,8 +12,13 @@ import {
   HeroEntrance,
 } from '../components/MotionPrimitives';
 import { useFoundry } from '../context/FoundryContext';
-import { getCourseStatusBadge } from '../types/foundry';
+import {
+  getCourseStatusBadge,
+  getLiveSeatsCopy,
+  resolveCourseCohort,
+} from '../types/foundry';
 import { downloadAiSlopChecklist } from '../utils/checklistDownload';
+import { safeExternalHref } from '../utils/url';
 import type { AppRoute } from '../components/Layout';
 
 interface HomePageProps {
@@ -25,12 +30,8 @@ interface HomePageProps {
   onEnroll: (courseId: string) => void;
 }
 
-function isExternalUrl(url?: string): url is string {
-  return Boolean(url && /^https?:\/\//i.test(url.trim()));
-}
-
 export function HomePage({ onNavigate, onWaitlist, onEnroll }: HomePageProps) {
-  const { siteSettings, courses } = useFoundry();
+  const { siteSettings, courses, cohorts } = useFoundry();
 
   const publishedCourses = useMemo(
     () => [...courses].filter((c) => c.published).sort((a, b) => a.sort_order - b.sort_order),
@@ -158,9 +159,21 @@ export function HomePage({ onNavigate, onWaitlist, onEnroll }: HomePageProps) {
           }
         >
           {publishedCourses.map((course, idx) => {
+            const cohort = resolveCourseCohort(course, cohorts);
+            const seatsCopy = getLiveSeatsCopy(course, cohort);
             const imgSrc = resolveCourseCoverImage(course.cover_image_url, idx);
-            const isHighlighted = course.status === 'early_bird' || course.status === 'standard';
+            const isSoldOut =
+              course.delivery_mode === 'live_cohort' &&
+              (course.status === 'early_bird' || course.status === 'standard') &&
+              Boolean(cohort && (cohort.status === 'full' || cohort.seatsLeft <= 0));
+            const isHighlighted =
+              !isSoldOut && (course.status === 'early_bird' || course.status === 'standard');
             const isSingle = publishedCourses.length === 1;
+            const earlyBirdActive =
+              course.status === 'early_bird' &&
+              Boolean(course.pricing.ngn_early_bird?.trim()) &&
+              (!cohort ||
+                (cohort.earlyBird?.active !== false && (cohort.earlyBird?.seatsLeft ?? 1) > 0));
             return (
               <DraftStaggerItem key={course.id}>
                 <motion.article
@@ -202,7 +215,7 @@ export function HomePage({ onNavigate, onWaitlist, onEnroll }: HomePageProps) {
                 >
                   <div>
                     <p className="text-[11px] font-mono text-[#D4FF3A] mb-2 tabular-nums">
-                      {getCourseStatusBadge(course)}
+                      {getCourseStatusBadge(course, cohort)}
                     </p>
 
                     <h3 className="font-display text-2xl md:text-3xl font-bold tracking-tight text-white mb-2">
@@ -215,11 +228,14 @@ export function HomePage({ onNavigate, onWaitlist, onEnroll }: HomePageProps) {
 
                     <p className="text-xs font-mono text-[#A2A6A0] mb-4 tabular-nums">
                       {course.duration_label} · {course.format_label} · {course.track}
+                      {seatsCopy ? ` · ${seatsCopy}` : ''}
                     </p>
 
                     {course.pricing.is_announced && (
                       <p className="text-xs font-mono text-[#DFE2E2] mb-4 tabular-nums">
-                        {course.pricing.ngn_standard} ({course.pricing.usd_standard})
+                        {earlyBirdActive
+                          ? `${course.pricing.ngn_early_bird} Early-Bird · ${course.pricing.ngn_standard} Standard (${course.pricing.usd_standard})`
+                          : `${course.pricing.ngn_standard} (${course.pricing.usd_standard})`}
                       </p>
                     )}
 
@@ -240,6 +256,7 @@ export function HomePage({ onNavigate, onWaitlist, onEnroll }: HomePageProps) {
                   <div className="pt-4 border-t border-[#353734] flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center justify-between gap-3 sm:gap-4">
                     <DynamicCourseCta
                       course={course}
+                      cohort={cohort}
                       variant="card"
                       onWaitlist={onWaitlist}
                       onEnroll={onEnroll}
@@ -303,18 +320,37 @@ export function HomePage({ onNavigate, onWaitlist, onEnroll }: HomePageProps) {
               <span className="hidden sm:inline text-xs font-mono text-[#A2A6A0] truncate">
                 foundry.ivostudio.com.ng/lessons/{publishedLessons[0].free_lesson.slug}
               </span>
-              <button
-                type="button"
-                onClick={downloadAiSlopChecklist}
-                className="text-xs font-mono text-[#D4FF3A] hover:underline cursor-pointer shrink-0"
-              >
-                Download Checklist ↓
-              </button>
+              {safeExternalHref(publishedLessons[0].free_lesson.checklist_download_url) ? (
+                <a
+                  href={safeExternalHref(publishedLessons[0].free_lesson.checklist_download_url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-mono text-[#D4FF3A] hover:underline shrink-0"
+                >
+                  Download Checklist ↓
+                </a>
+              ) : publishedLessons[0].free_lesson.slug === 'spot-and-fix-ai-slop' ? (
+                <button
+                  type="button"
+                  onClick={downloadAiSlopChecklist}
+                  className="text-xs font-mono text-[#D4FF3A] hover:underline cursor-pointer shrink-0"
+                >
+                  Download Checklist ↓
+                </button>
+              ) : (
+                <span className="text-xs font-mono text-[#A2A6A0] shrink-0">
+                  {publishedLessons[0].free_lesson.duration}
+                </span>
+              )}
             </div>
 
             <div className="relative">
               <img
-                src={STUDIO_IMAGES.lessonSlopComparison}
+                src={
+                  publishedLessons[0].free_lesson.slug === 'spot-and-fix-ai-slop'
+                    ? STUDIO_IMAGES.lessonSlopComparison
+                    : resolveCourseCoverImage(publishedLessons[0].cover_image_url, 0)
+                }
                 alt={publishedLessons[0].free_lesson.title}
                 referrerPolicy="no-referrer"
                 className="w-full min-h-[220px] sm:min-h-0 aspect-[16/9] max-h-[520px] object-cover"
@@ -455,9 +491,9 @@ export function HomePage({ onNavigate, onWaitlist, onEnroll }: HomePageProps) {
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
 
-              {isExternalUrl(siteSettings.community_url) ? (
+              {safeExternalHref(siteSettings.community_url) ? (
                 <a
-                  href={siteSettings.community_url}
+                  href={safeExternalHref(siteSettings.community_url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[44px] text-sm font-semibold rounded-full border border-[#222320]/30 text-[#222320] hover:border-[#222320] transition-colors whitespace-normal sm:whitespace-nowrap"

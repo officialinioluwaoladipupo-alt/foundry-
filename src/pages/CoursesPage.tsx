@@ -9,7 +9,11 @@ import {
   HeroEntrance,
 } from '../components/MotionPrimitives';
 import { useFoundry } from '../context/FoundryContext';
-import type { CourseDocument } from '../types/foundry';
+import {
+  getLiveSeatsCopy,
+  resolveCourseCohort,
+  type CourseDocument,
+} from '../types/foundry';
 import type { AppRoute } from '../components/Layout';
 
 interface CoursesPageProps {
@@ -32,7 +36,7 @@ function getDirectoryStatusLabel(course: CourseDocument): string {
 }
 
 export function CoursesPage({ onNavigate, onWaitlist, onEnroll }: CoursesPageProps) {
-  const { courses } = useFoundry();
+  const { courses, cohorts } = useFoundry();
 
   const orderedCourses = useMemo(
     () => [...courses].filter((c) => c.published).sort((a, b) => a.sort_order - b.sort_order),
@@ -56,8 +60,20 @@ export function CoursesPage({ onNavigate, onWaitlist, onEnroll }: CoursesPagePro
       {/* Dynamic Course Cards ordered by sort_order */}
       <DraftStagger className="space-y-6">
         {orderedCourses.map((course, idx) => {
+          const cohort = resolveCourseCohort(course, cohorts);
+          const seatsCopy = getLiveSeatsCopy(course, cohort);
           const statusLabel = getDirectoryStatusLabel(course);
-          const isHighlighted = course.status === 'early_bird' || course.status === 'standard';
+          const isSoldOut =
+            course.delivery_mode === 'live_cohort' &&
+            (course.status === 'early_bird' || course.status === 'standard') &&
+            Boolean(cohort && (cohort.status === 'full' || cohort.seatsLeft <= 0));
+          const isHighlighted =
+            !isSoldOut && (course.status === 'early_bird' || course.status === 'standard');
+          const earlyBirdActive =
+            course.status === 'early_bird' &&
+            Boolean(course.pricing.ngn_early_bird?.trim()) &&
+            (!cohort ||
+              (cohort.earlyBird?.active !== false && (cohort.earlyBird?.seatsLeft ?? 1) > 0));
           const imgSrc = resolveCourseCoverImage(course.cover_image_url, idx);
 
           return (
@@ -86,6 +102,12 @@ export function CoursesPage({ onNavigate, onWaitlist, onEnroll }: CoursesPagePro
                     <span className="text-[#D4FF3A] font-medium tabular-nums">{statusLabel}</span>
                     <span className="text-[#353734]" aria-hidden="true">·</span>
                     <span className="text-[#A2A6A0]">{course.track}</span>
+                    {seatsCopy && (
+                      <>
+                        <span className="text-[#353734]" aria-hidden="true">·</span>
+                        <span className="text-[#DFE2E2] tabular-nums">{seatsCopy}</span>
+                      </>
+                    )}
                   </div>
 
                   <h2 className="font-display text-2xl md:text-3xl font-bold tracking-tight text-white mb-2">
@@ -98,7 +120,9 @@ export function CoursesPage({ onNavigate, onWaitlist, onEnroll }: CoursesPagePro
 
                   {course.pricing.is_announced && (
                     <p className="text-sm font-mono text-[#A2A6A0] tabular-nums">
-                      {course.pricing.ngn_standard} Standard ({course.pricing.usd_standard} International)
+                      {earlyBirdActive
+                        ? `${course.pricing.ngn_early_bird} Early-Bird · ${course.pricing.ngn_standard} Standard (${course.pricing.usd_standard} International)`
+                        : `${course.pricing.ngn_standard} Standard (${course.pricing.usd_standard} International)`}
                     </p>
                   )}
                 </div>
@@ -106,6 +130,7 @@ export function CoursesPage({ onNavigate, onWaitlist, onEnroll }: CoursesPagePro
                 <div className="pt-4 border-t border-[#353734] flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center justify-between gap-3 sm:gap-4">
                   <DynamicCourseCta
                     course={course}
+                    cohort={cohort}
                     variant="card"
                     onWaitlist={onWaitlist}
                     onEnroll={onEnroll}

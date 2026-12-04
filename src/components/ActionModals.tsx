@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ExternalLink, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useFoundry } from '../context/FoundryContext';
 import { EASE_ARCHITECTURAL } from './MotionPrimitives';
+import { formatNairaFromKobo, parseNairaToKobo } from '../utils/adminHelpers';
+import { isExternalUrl, safeExternalHref } from '../utils/url';
 import type { Cohort, CourseDocument } from '../types/foundry';
 
 interface WaitlistModalProps {
@@ -11,9 +13,9 @@ interface WaitlistModalProps {
   onSuccess: () => void;
 }
 
-function isExternalUrl(url?: string): url is string {
-  return Boolean(url && /^https?:\/\//i.test(url.trim()));
-}
+let activeModalLockCount = 0;
+let savedBodyOverflow = '';
+let savedHtmlOverflow = '';
 
 function toEmbeddableFormUrl(rawUrl: string): string {
   try {
@@ -35,8 +37,97 @@ function toEmbeddableFormUrl(rawUrl: string): string {
   }
 }
 
+function useModalA11y(
+  dialogRef: React.RefObject<HTMLDivElement | null>,
+  onClose: () => void
+) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const previousActive = document.activeElement as HTMLElement | null;
+
+    if (activeModalLockCount === 0) {
+      savedBodyOverflow = document.body.style.overflow;
+      savedHtmlOverflow = document.documentElement.style.overflow;
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+    }
+    activeModalLockCount += 1;
+
+    const getFocusable = (): HTMLElement[] => {
+      const root = dialogRef.current;
+      if (!root) return [];
+      const selector = [
+        'a[href]',
+        'button:not([disabled])',
+        'input:not([disabled])',
+        'select:not([disabled])',
+        'textarea:not([disabled])',
+        '[tabindex]:not([tabindex="-1"])',
+      ].join(',');
+      return Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(
+        (el) => el.offsetParent !== null || el === document.activeElement
+      );
+    };
+
+    const rafId = window.requestAnimationFrame(() => {
+      const focusable = getFocusable();
+      if (focusable.length > 0) {
+        focusable[0].focus();
+      } else {
+        dialogRef.current?.focus();
+      }
+    });
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+
+      if (event.shiftKey) {
+        if (!active || active === first || !dialogRef.current?.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (!active || active === last || !dialogRef.current?.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('keydown', handleKeyDown);
+      activeModalLockCount = Math.max(0, activeModalLockCount - 1);
+      if (activeModalLockCount === 0) {
+        document.body.style.overflow = savedBodyOverflow;
+        document.documentElement.style.overflow = savedHtmlOverflow;
+        if (previousActive && typeof previousActive.focus === 'function') {
+          previousActive.focus();
+        }
+      }
+    };
+  }, [dialogRef]);
+}
+
 export function WaitlistModal({ course, onClose, onSuccess }: WaitlistModalProps) {
   const { submitWaitlist } = useFoundry();
+  const dialogRef = useRef<HTMLDivElement>(null);
   const externalFormUrl = isExternalUrl(course.pricing.waitlist_url)
     ? course.pricing.waitlist_url.trim()
     : '';
@@ -54,15 +145,7 @@ export function WaitlistModal({ course, onClose, onSuccess }: WaitlistModalProps
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  useModalA11y(dialogRef, onClose);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,18 +185,20 @@ export function WaitlistModal({ course, onClose, onSuccess }: WaitlistModalProps
       exit={{ opacity: 0 }}
       transition={{ duration: 0.18 }}
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs overscroll-contain flex items-center justify-center p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="waitlist-modal-title"
     >
       <motion.div
+        ref={dialogRef}
+        tabIndex={-1}
         initial={{ opacity: 0, y: 12, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 8, scale: 0.98 }}
         transition={{ duration: 0.2, ease: EASE_ARCHITECTURAL }}
         onClick={(e) => e.stopPropagation()}
-        className={`bg-[#292B27] border border-[#353734] rounded-2xl w-full max-h-[88vh] flex flex-col shadow-2xl text-[#DFE2E2] overflow-hidden ${
+        className={`bg-[#292B27] border border-[#353734] rounded-2xl w-full max-h-[88dvh] flex flex-col shadow-2xl text-[#DFE2E2] overflow-hidden outline-none ${
           showEmbeddedForm ? 'max-w-2xl' : 'max-w-lg'
         }`}
       >
@@ -136,7 +221,7 @@ export function WaitlistModal({ course, onClose, onSuccess }: WaitlistModalProps
           </button>
         </div>
 
-        <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4">
+        <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain flex-1 space-y-4">
         {showEmbeddedForm ? (
           <div className="space-y-4">
             <div className="rounded-xl border border-[#353734] bg-[#222320] overflow-hidden">
@@ -352,6 +437,7 @@ interface EnrollmentModalProps {
   onClose: () => void;
   onSuccess: () => void;
   onOpenPolicy: (policy: 'refund' | 'privacy' | 'terms') => void;
+  onSwitchToWaitlist?: (courseId: string) => void;
 }
 
 export function EnrollmentModal({
@@ -359,11 +445,14 @@ export function EnrollmentModal({
   cohort,
   onClose,
   onOpenPolicy,
+  onSwitchToWaitlist,
 }: EnrollmentModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const [codeInput, setCodeInput] = useState('');
   const [checkingCode, setCheckingCode] = useState(false);
   const [codeError, setCodeError] = useState('');
   const [appliedCode, setAppliedCode] = useState<AppliedAccessCode | null>(null);
+  const [paymentPlan, setPaymentPlan] = useState<'full' | 'installment'>('full');
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -375,15 +464,43 @@ export function EnrollmentModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  useModalA11y(dialogRef, onClose);
+
+  const isLiveCohort = course.delivery_mode !== 'self_paced' && course.status !== 'self_paced';
+  const isSoldOut = isLiveCohort && (cohort.status === 'full' || cohort.seatsLeft <= 0);
+  const nextCohortNum = course.next_cohort_number ?? (course.cohort_number ?? 1) + 1;
+
+  const standardKobo = parseNairaToKobo(course.pricing.ngn_standard);
+  const earlyBirdKobo = parseNairaToKobo(course.pricing.ngn_early_bird);
+  const depositKobo = parseNairaToKobo(course.pricing.ngn_deposit);
+  const configuredBalanceKobo = parseNairaToKobo(course.pricing.ngn_balance);
+
+  const earlyBirdActive =
+    course.status === 'early_bird' &&
+    earlyBirdKobo > 0 &&
+    cohort.earlyBird?.active !== false &&
+    (cohort.earlyBird?.seatsLeft ?? 1) > 0;
+
+  const baseTotalKobo = earlyBirdActive ? earlyBirdKobo : standardKobo;
+  const baseTotalLabel = earlyBirdActive
+    ? course.pricing.ngn_early_bird
+    : course.pricing.ngn_standard;
+
+  const canUsePublicInstallment =
+    !appliedCode &&
+    Boolean(course.pricing.show_installments) &&
+    course.status !== 'self_paced' &&
+    depositKobo > 0 &&
+    depositKobo < baseTotalKobo;
+
+  const effectivePlan: 'full' | 'installment' = canUsePublicInstallment ? paymentPlan : 'full';
+  const publicBalanceKobo = earlyBirdActive
+    ? Math.max(0, earlyBirdKobo - depositKobo)
+    : configuredBalanceKobo || Math.max(0, standardKobo - depositKobo);
+  const publicBalanceLabel =
+    !earlyBirdActive && course.pricing.ngn_balance?.trim()
+      ? course.pricing.ngn_balance.trim()
+      : formatNairaFromKobo(publicBalanceKobo);
 
   const handleApplyCode = async () => {
     const normalized = codeInput.trim().toUpperCase();
@@ -479,6 +596,7 @@ export function EnrollmentModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSoldOut) return;
     setError('');
     if (!acceptedTerms) {
       setError('Please confirm that you accept the Terms of Enrollment and Privacy Policy.');
@@ -498,6 +616,7 @@ export function EnrollmentModal({
           courseId: course.id,
           cohortId: cohort.id,
           code: appliedCode?.code || '',
+          paymentPlan: appliedCode ? appliedCode.paymentPlan : effectivePlan,
           name: name.trim(),
           email: email.trim(),
           whatsapp: whatsapp.trim(),
@@ -521,8 +640,9 @@ export function EnrollmentModal({
         data = null;
       }
 
-      if (data?.checkoutUrl && isExternalUrl(data.checkoutUrl)) {
-        window.location.assign(data.checkoutUrl);
+      const safeRedirect = safeExternalHref(data?.checkoutUrl);
+      if (safeRedirect) {
+        window.location.assign(safeRedirect);
         return;
       }
 
@@ -533,9 +653,14 @@ export function EnrollmentModal({
 
       const fallbackUrl = appliedCode
         ? appliedCode.paystackFallbackUrl
-        : course.pricing.paystack_standard_url;
-      if (!data && isExternalUrl(fallbackUrl)) {
-        window.location.assign(fallbackUrl.trim());
+        : effectivePlan === 'installment'
+          ? course.pricing.paystack_deposit_url
+          : earlyBirdActive
+            ? course.pricing.paystack_early_url
+            : course.pricing.paystack_standard_url;
+      const safeFallback = safeExternalHref(fallbackUrl);
+      if (!data && safeFallback) {
+        window.location.assign(safeFallback);
         return;
       }
 
@@ -553,32 +678,53 @@ export function EnrollmentModal({
   const inputClass =
     'w-full px-3.5 py-2.5 text-sm rounded-xl border border-[#353734] bg-[#222320] text-[#DFE2E2] placeholder:text-[#7A7E78] focus:border-[#D4FF3A] focus:outline-none';
 
-  const offerBadge = !appliedCode
-    ? course.status === 'self_paced'
-      ? 'SELF-PACED FULL ACCESS'
-      : 'STANDARD FULL ENROLLMENT'
-    : appliedCode.tierType === 'early_bird_full'
+  const offerBadge = appliedCode
+    ? appliedCode.tierType === 'early_bird_full'
       ? 'WAITLIST EARLY-BIRD VERIFIED'
       : appliedCode.tierType === 'early_bird_installment'
         ? 'WAITLIST INSTALLMENT VERIFIED'
-        : 'INSTALLMENT PLAN UNLOCKED';
+        : 'INSTALLMENT PLAN UNLOCKED'
+    : effectivePlan === 'installment'
+      ? earlyBirdActive
+        ? 'EARLY-BIRD INSTALLMENT PLAN'
+        : '2-PART INSTALLMENT PLAN'
+      : earlyBirdActive
+        ? 'EARLY-BIRD SEAT OPEN'
+        : course.status === 'self_paced'
+          ? 'SELF-PACED FULL ACCESS'
+          : 'STANDARD FULL ENROLLMENT';
 
-  const offerTitle = !appliedCode
-    ? course.status === 'self_paced'
-      ? 'Self-Paced Edition'
-      : 'Standard Cohort Seat'
-    : appliedCode.tierType === 'early_bird_full'
+  const offerTitle = appliedCode
+    ? appliedCode.tierType === 'early_bird_full'
       ? 'Waitlist Early-Bird Rate'
       : appliedCode.tierType === 'early_bird_installment'
         ? 'Waitlist 2-Part Installment'
-        : 'Standard 2-Part Installment';
+        : 'Standard 2-Part Installment'
+    : effectivePlan === 'installment'
+      ? earlyBirdActive
+        ? 'Early-Bird Deposit (Part 1)'
+        : 'Standard Deposit (Part 1)'
+      : earlyBirdActive
+        ? 'Early-Bird Cohort Seat'
+        : course.status === 'self_paced'
+          ? 'Self-Paced Edition'
+          : 'Standard Cohort Seat';
 
-  const offerAmount = appliedCode ? appliedCode.amountLabel : course.pricing.ngn_standard;
-  const offerSubtext = !appliedCode
-    ? `Full seat access · ${course.format_label}, private course group, and final showcase.`
-    : appliedCode.paymentPlan === 'installment'
+  const offerAmount = appliedCode
+    ? appliedCode.amountLabel
+    : effectivePlan === 'installment'
+      ? course.pricing.ngn_deposit
+      : baseTotalLabel;
+
+  const offerSubtext = appliedCode
+    ? appliedCode.paymentPlan === 'installment'
       ? `Pay ${appliedCode.amountLabel} deposit today${appliedCode.balanceLabel ? ` · ${appliedCode.balanceLabel} balance due before Week 2` : ''}.`
-      : 'Waitlist early-bird rate unlocked for one-time full payment.';
+      : 'Waitlist early-bird rate unlocked for one-time full payment.'
+    : effectivePlan === 'installment'
+      ? `Pay ${course.pricing.ngn_deposit} deposit today · ${publicBalanceLabel} remaining balance due before Week 2.`
+      : earlyBirdActive
+        ? `Early-bird rate (${course.pricing.ngn_standard} standard) · ${course.format_label}, private course group, and final showcase.`
+        : `Full seat access · ${course.format_label}, private course group, and final showcase.`;
 
   return (
     <motion.div
@@ -587,18 +733,20 @@ export function EnrollmentModal({
       exit={{ opacity: 0 }}
       transition={{ duration: 0.18 }}
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs overscroll-contain flex items-center justify-center p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="enroll-modal-title"
     >
       <motion.div
+        ref={dialogRef}
+        tabIndex={-1}
         initial={{ opacity: 0, y: 12, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 8, scale: 0.98 }}
         transition={{ duration: 0.2, ease: EASE_ARCHITECTURAL }}
         onClick={(e) => e.stopPropagation()}
-        className="bg-[#292B27] border border-[#353734] rounded-2xl max-w-xl w-full max-h-[88vh] flex flex-col shadow-2xl text-[#DFE2E2] overflow-hidden"
+        className="bg-[#292B27] border border-[#353734] rounded-2xl max-w-xl w-full max-h-[88dvh] flex flex-col shadow-2xl text-[#DFE2E2] overflow-hidden outline-none"
       >
         <div className="p-5 sm:p-6 border-b border-[#353734] bg-[#292B27] shrink-0 flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -619,12 +767,39 @@ export function EnrollmentModal({
           </button>
         </div>
 
-        <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-5">
+        <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain flex-1 space-y-5">
+        {isSoldOut ? (
+          <div className="rounded-2xl border border-[#D4FF3A]/45 bg-[#222320] p-5 sm:p-6 space-y-4">
+            <p className="text-xs font-mono text-[#D4FF3A]">COHORT {course.cohort_number ?? 1} FULL</p>
+            <h3 className="font-display text-xl font-semibold text-white">
+              All seats in this cohort have been filled.
+            </h3>
+            <p className="text-sm text-[#A2A6A0] leading-relaxed">
+              Join the Cohort {nextCohortNum} waitlist for priority early-bird access when the next
+              intake opens.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                if (onSwitchToWaitlist) {
+                  onSwitchToWaitlist(course.id);
+                } else {
+                  onClose();
+                }
+              }}
+              className="w-full min-h-[44px] px-6 py-2.5 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
+            >
+              Join Cohort {nextCohortNum} Waitlist
+            </button>
+          </div>
+        ) : (
         <form id="enrollment-form" onSubmit={handleSubmit} className="space-y-5">
           {/* Active Pricing Offer Summary */}
           <div
             className={`p-4 rounded-xl border ${
-              appliedCode ? 'border-[#D4FF3A] bg-[#2A2F1E]' : 'border-[#353734] bg-[#222320]'
+              appliedCode || earlyBirdActive
+                ? 'border-[#D4FF3A] bg-[#2A2F1E]'
+                : 'border-[#353734] bg-[#222320]'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
@@ -651,6 +826,42 @@ export function EnrollmentModal({
             </div>
             <p className="text-xs text-[#A2A6A0] leading-relaxed">{offerSubtext}</p>
           </div>
+
+          {/* Public Payment Plan Selector (when installments enabled and no access code applied) */}
+          {canUsePublicInstallment && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPaymentPlan('full')}
+                className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                  paymentPlan === 'full'
+                    ? 'border-[#D4FF3A] bg-[#2A2F1E]'
+                    : 'border-[#353734] bg-[#222320] hover:border-[#52554E]'
+                }`}
+              >
+                <p className="text-[11px] font-mono text-[#D4FF3A] mb-0.5">PAY IN FULL</p>
+                <p className="text-sm font-semibold text-white tabular-nums">{baseTotalLabel}</p>
+                <p className="text-[11px] text-[#A2A6A0] mt-0.5">One-time full settlement</p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentPlan('installment')}
+                className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                  paymentPlan === 'installment'
+                    ? 'border-[#D4FF3A] bg-[#2A2F1E]'
+                    : 'border-[#353734] bg-[#222320] hover:border-[#52554E]'
+                }`}
+              >
+                <p className="text-[11px] font-mono text-[#D4FF3A] mb-0.5">2-PART INSTALLMENT</p>
+                <p className="text-sm font-semibold text-white tabular-nums">
+                  {course.pricing.ngn_deposit} today
+                </p>
+                <p className="text-[11px] text-[#A2A6A0] mt-0.5 tabular-nums">
+                  {publicBalanceLabel} before Week 2
+                </p>
+              </button>
+            </div>
+          )}
 
           {/* Waitlist / Installment Code Input */}
           <div className="p-4 rounded-xl border border-[#353734] bg-[#222320]/70 space-y-2.5">
@@ -816,6 +1027,7 @@ export function EnrollmentModal({
 
           {error && <p className="text-sm text-[#FF7B7B]">{error}</p>}
         </form>
+        )}
         </div>
 
         <div className="p-4 sm:p-5 border-t border-[#353734] bg-[#292B27] shrink-0 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3">
@@ -824,16 +1036,18 @@ export function EnrollmentModal({
             onClick={onClose}
             className="min-h-[44px] px-5 py-2.5 text-sm font-medium rounded-full border border-[#353734] text-[#A2A6A0] hover:text-white cursor-pointer"
           >
-            Cancel
+            {isSoldOut ? 'Close' : 'Cancel'}
           </button>
-          <button
-            type="submit"
-            form="enrollment-form"
-            disabled={submitting}
-            className="min-h-[44px] px-6 py-2.5 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] disabled:opacity-60 transition-colors cursor-pointer"
-          >
-            {submitting ? 'Opening Paystack...' : `Pay ${offerAmount} on Paystack`}
-          </button>
+          {!isSoldOut && (
+            <button
+              type="submit"
+              form="enrollment-form"
+              disabled={submitting}
+              className="min-h-[44px] px-6 py-2.5 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] disabled:opacity-60 transition-colors cursor-pointer"
+            >
+              {submitting ? 'Opening Paystack...' : `Pay ${offerAmount} on Paystack`}
+            </button>
+          )}
         </div>
       </motion.div>
     </motion.div>

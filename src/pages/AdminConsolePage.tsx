@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import {
+  AlertTriangle,
   CheckCircle2,
   Copy,
   Download,
@@ -15,234 +16,58 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useFoundry } from '../context/FoundryContext';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { db } from '../lib/firebase';
+import {
+  buildDefaultCohortForCourse,
+  buildNextCohortForCourse,
+  buildRandomCode,
+  computeBalanceSplit,
+  createBlankCourse,
+  formatAdminError,
+  formatNairaFromKobo,
+  getTimestampMillis,
+  parseMaxNumberFromRange,
+  parseNairaToKobo,
+  slugifyTitle,
+} from '../utils/adminHelpers';
 import { downloadCsv } from '../utils/csvExport';
-import type {
-  AccessCodeTierType,
-  ArtifactType,
-  Cohort,
-  CourseDocument,
-  CourseStatus,
-  DeliveryMode,
-  SiteSettings,
+import { safeExternalHref } from '../utils/url';
+import {
+  resolveCourseCohort,
+  type AccessCodeTierType,
+  type ArtifactType,
+  type Cohort,
+  type CourseDocument,
+  type CourseStatus,
+  type DeliveryMode,
+  type SiteSettings,
 } from '../types/foundry';
 
-function parseNairaToKobo(raw: string): number {
-  const digits = (raw || '').replace(/[^0-9]/g, '');
-  const major = Number(digits);
-  if (!Number.isFinite(major) || major <= 0) return 0;
-  return major * 100;
+interface AdminNotice {
+  kind: 'success' | 'error';
+  text: string;
 }
 
-function formatNairaFromKobo(kobo: number): string {
-  const major = Math.round((Number(kobo) || 0) / 100);
-  return `₦${major.toLocaleString('en-NG')}`;
-}
-
-function computeBalanceSplit(totalRaw: string, depositRaw: string) {
-  const totalKobo = parseNairaToKobo(totalRaw);
-  const depositKobo = parseNairaToKobo(depositRaw);
-  const balanceKobo = Math.max(0, totalKobo - depositKobo);
-  return {
-    totalKobo,
-    depositKobo,
-    balanceKobo,
-    balanceLabel: formatNairaFromKobo(balanceKobo),
-  };
-}
-
-function parseMaxNumberFromRange(raw: string, fallback: number): number {
-  const matches = (raw || '').match(/\d+/g);
-  if (!matches || matches.length === 0) return fallback;
-  const nums = matches.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0);
-  if (nums.length === 0) return fallback;
-  return Math.max(...nums);
-}
-
-function slugifyTitle(raw: string): string {
-  return (raw || '')
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80);
-}
-
-function getTimestampMillis(ts: unknown): number {
-  if (!ts) return 0;
-  if (typeof ts === 'number') return ts;
-  if (typeof ts === 'string') {
-    const parsed = Date.parse(ts);
-    return Number.isNaN(parsed) ? 0 : parsed;
-  }
-  if (typeof ts === 'object') {
-    const maybe = ts as { toMillis?: () => number; seconds?: number };
-    if (typeof maybe.toMillis === 'function') return maybe.toMillis();
-    if (typeof maybe.seconds === 'number') return maybe.seconds * 1000;
-  }
-  return 0;
-}
-
-function buildRandomCode(tierType: AccessCodeTierType): string {
-  const prefix =
-    tierType === 'early_bird_full'
-      ? 'WL-EB'
-      : tierType === 'early_bird_installment'
-        ? 'WL-INST'
-        : 'INST';
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let suffix = '';
-  for (let i = 0; i < 4; i++) {
-    suffix += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return `${prefix}-${suffix}`;
-}
-
-function buildDefaultCohortForCourse(course: CourseDocument): Cohort {
-  const capacity = Math.min(500, Math.max(1, parseMaxNumberFromRange(course.seat_cap, 20)));
-  const ebLimit = Math.min(
-    capacity,
-    Math.max(0, parseMaxNumberFromRange(course.early_bird_limit, 7))
+function NoticeBanner({ notice }: { notice: AdminNotice | null }) {
+  if (!notice) return null;
+  const isError = notice.kind === 'error';
+  return (
+    <div
+      role={isError ? 'alert' : 'status'}
+      className={`rounded-xl border px-3.5 py-2.5 text-xs flex items-start gap-2.5 ${
+        isError
+          ? 'border-[#FF7B7B]/45 bg-[#2A1D1D]/70 text-[#FF9B9B]'
+          : 'border-[#D4FF3A]/40 bg-[#2A2F1E]/60 text-[#D4FF3A]'
+      }`}
+    >
+      {isError ? (
+        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#FF7B7B]" />
+      ) : (
+        <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[#D4FF3A]" />
+      )}
+      <span className="leading-relaxed break-words">{notice.text}</span>
+    </div>
   );
-  const split = computeBalanceSplit(course.pricing.ngn_standard, course.pricing.ngn_deposit);
-  const cohortNum = course.cohort_number ?? 1;
-  const cohortStatus: Cohort['status'] =
-    course.status === 'self_paced'
-      ? 'self-paced'
-      : course.status === 'early_bird' || course.status === 'standard'
-        ? 'open'
-        : course.status === 'closed'
-          ? 'full'
-          : 'waitlist';
-  const rawDates = (course.date_range || '').trim();
-  const safeStartEnd = rawDates.length >= 3 ? rawDates.slice(0, 60) : 'TBA 2027';
-  const rawFormat = (course.format_label || '').trim();
-  const safeSessionDates = rawFormat.length >= 3 ? rawFormat.slice(0, 200) : '4 Live Sessions (Recorded)';
-
-  return {
-    id: `cohort-${course.id}-${cohortNum}`.slice(0, 64),
-    courseId: course.id,
-    name: course.status === 'self_paced' ? 'Self-Paced Edition' : `Cohort ${cohortNum}`,
-    status: cohortStatus,
-    start: safeStartEnd,
-    end: safeStartEnd,
-    capacity,
-    seatsLeft: capacity,
-    sessionCount: 4,
-    sessionDates: safeSessionDates,
-    earlyBird: {
-      active: true,
-      limit: ebLimit,
-      seatsLeft: ebLimit,
-      opens: 'Before launch',
-      closes: '1 week before launch',
-    },
-    tiers: [
-      {
-        id: 'early-bird',
-        name: 'Early-bird',
-        price: course.pricing.ngn_early_bird || '₦20,000',
-        description: 'Discounted waitlist seat.',
-        closes: 'Before public open',
-        limit: ebLimit,
-        active: true,
-      },
-      {
-        id: 'standard',
-        name: 'Standard',
-        price: course.pricing.ngn_standard || '₦25,000',
-        description: 'Full cohort seat access.',
-        closes: 'Cohort start',
-        limit: capacity,
-        active: true,
-      },
-    ],
-    depositPrice: course.pricing.ngn_deposit || '₦15,000',
-    balancePrice: split.balanceLabel,
-    featured: false,
-    isPublic: true,
-  };
-}
-
-function createBlankCourse(nextSortOrder: number): CourseDocument {
-  const uid = `new-course-${Date.now().toString().slice(-4)}`;
-  return {
-    id: uid,
-    slug: uid,
-    title: 'New Foundry Course',
-    subtitle: 'Practical digital skill training with a required working build.',
-    track: 'Architecture Students & Practitioners',
-    sort_order: nextSortOrder,
-    has_detail_page: true,
-    published: true,
-    status: 'waitlist',
-    delivery_mode: 'live_cohort',
-    cohort_number: 1,
-    next_cohort_number: 2,
-    date_range: 'TBA 2027',
-    launch_window: '2027',
-    duration_label: '2 Weeks',
-    format_label: 'Live Sessions (Recorded)',
-    seat_cap: '20',
-    early_bird_limit: '5–7',
-    next_release_note: 'Waitlist open for Cohort 1',
-    problem: {
-      heading: 'Why architects struggle with this workflow.',
-      paragraphs: ['Describe the core workflow bottleneck this course solves.'],
-      core_shift_statement: 'What students build and ship by the end of the course.',
-    },
-    deliverables: [
-      {
-        title: 'Working Deliverable',
-        description: 'Concrete output built step-by-step inside the cohort.',
-        artifact_type: 'workflow',
-      },
-    ],
-    curriculum: [
-      {
-        group_label: 'Module 1: Foundations',
-        items: [
-          {
-            step_label: 'Step 1',
-            title: 'Core architecture setup',
-            summary: 'Set up the project structure and baseline assets.',
-            deliverable_output: 'Configured project workspace',
-          },
-        ],
-      },
-    ],
-    free_lesson: {
-      is_published: false,
-      slug: `${uid}-preview`,
-      badge: 'FREE BREAKDOWN',
-      title: 'Free Preview Lesson',
-      subtitle: 'Watch the core architectural breakdown.',
-      video_url: '',
-      duration: '10 mins',
-      key_takeaways: [],
-    },
-    sealed_group_link: '',
-    pricing: {
-      is_announced: false,
-      ngn_early_bird: '₦20,000',
-      ngn_standard: '₦25,000',
-      ngn_deposit: '₦15,000',
-      ngn_balance: '₦10,000',
-      usd_standard: '$29–$35',
-      show_installments: false,
-      prefer_static_links: false,
-      waitlist_url: '',
-      paystack_early_url: '',
-      paystack_standard_url: '',
-      paystack_deposit_url: '',
-      gumroad_url: '',
-    },
-    prerequisites: ['Laptop with reliable internet connection.'],
-    hosting_cost_note: 'Built using free-tier tools.',
-    refund_policy: 'Full refund up to 7 days before Live Session 1.',
-    faqs: [],
-    testimonials: [],
-  };
 }
 
 export function AdminConsolePage() {
@@ -269,10 +94,14 @@ export function AdminConsolePage() {
     deleteCourseDocument,
     saveAccessCode,
     deleteAccessCode,
+    deleteEnrollment,
+    deleteWaitlistEntry,
     submitEnrollment,
     settleInstallmentEnrollment,
     updateCohort,
+    deleteCohort,
     updateCohortPrivate,
+    deleteCohortPrivate,
   } = useFoundry();
 
   const [adminSubTab, setAdminSubTab] = useState<'courses' | 'codes' | 'cohorts' | 'settings'>(
@@ -283,10 +112,11 @@ export function AdminConsolePage() {
   const [draftSettings, setDraftSettings] = useState<SiteSettings>(siteSettings);
   const [settingsDirty, setSettingsDirty] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
-  const [settingsNotice, setSettingsNotice] = useState('');
+  const [settingsNotice, setSettingsNotice] = useState<AdminNotice | null>(null);
 
   // Course Editor Draft
   const [selectedCourseId, setSelectedCourseId] = useState<string>(featuredCourse.id);
+  const [pendingCourseSwitchId, setPendingCourseSwitchId] = useState<string | null>(null);
   const [draftCourse, setDraftCourse] = useState<CourseDocument>(featuredCourse);
   const [courseDirty, setCourseDirty] = useState(false);
   const [customIdTouched, setCustomIdTouched] = useState(false);
@@ -296,10 +126,11 @@ export function AdminConsolePage() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingCourse, setDeletingCourse] = useState(false);
   const [savingCourse, setSavingCourse] = useState(false);
-  const [courseNotice, setCourseNotice] = useState('');
+  const [courseNotice, setCourseNotice] = useState<AdminNotice | null>(null);
 
   // Access Code Manager Draft
   const [codeCourseId, setCodeCourseId] = useState<string>(featuredCourse.id);
+  const [codeCohortId, setCodeCohortId] = useState<string>(featuredCohort.id);
   const [codeTierType, setCodeTierType] = useState<AccessCodeTierType>('early_bird_full');
   const [codeText, setCodeText] = useState<string>(() => buildRandomCode('early_bird_full'));
   const [codeAmountNgn, setCodeAmountNgn] = useState<string>(
@@ -309,8 +140,10 @@ export function AdminConsolePage() {
     parseMaxNumberFromRange(featuredCourse.early_bird_limit, 7)
   );
   const [codeFallbackUrl, setCodeFallbackUrl] = useState<string>('');
+  const [codeFormDirty, setCodeFormDirty] = useState(false);
+  const [isEditingExistingCode, setIsEditingExistingCode] = useState(false);
   const [savingCode, setSavingCode] = useState(false);
-  const [codeNotice, setCodeNotice] = useState('');
+  const [codeNotice, setCodeNotice] = useState<AdminNotice | null>(null);
   const [copiedCodeId, setCopiedCodeId] = useState<string | null>(null);
   const [confirmDeleteCodeId, setConfirmDeleteCodeId] = useState<string | null>(null);
 
@@ -319,22 +152,49 @@ export function AdminConsolePage() {
   const [draftCohort, setDraftCohort] = useState<Cohort>(featuredCohort);
   const [cohortDirty, setCohortDirty] = useState(false);
   const [draftGroupLink, setDraftGroupLink] = useState(
-    cohortPrivate?.communityGroupLink || 'https://chat.whatsapp.com/foundry-by-ivo-cohort-1'
+    cohortPrivate?.cohortId === featuredCohort.id ? cohortPrivate.communityGroupLink || '' : ''
   );
+  const [draftLiveSessionLink, setDraftLiveSessionLink] = useState(
+    cohortPrivate?.cohortId === featuredCohort.id ? cohortPrivate.liveSessionLink || '' : ''
+  );
+  const [draftPreWorkNote, setDraftPreWorkNote] = useState(
+    cohortPrivate?.cohortId === featuredCohort.id ? cohortPrivate.preWorkChecklistNote || '' : ''
+  );
+  const [confirmDeleteCohortId, setConfirmDeleteCohortId] = useState<string | null>(null);
+  const [deletingCohort, setDeletingCohort] = useState(false);
   const [savingCohort, setSavingCohort] = useState(false);
-  const [cohortNotice, setCohortNotice] = useState('');
+  const [cohortNotice, setCohortNotice] = useState<AdminNotice | null>(null);
   const [syncingSeed, setSyncingSeed] = useState(false);
+  const [confirmSeedReset, setConfirmSeedReset] = useState(false);
   const [syncingPaystack, setSyncingPaystack] = useState(false);
-  const [paystackSyncNotice, setPaystackSyncNotice] = useState('');
+  const [paystackSyncNotice, setPaystackSyncNotice] = useState<AdminNotice | null>(null);
+  const [verifiedPaystackRefs, setVerifiedPaystackRefs] = useState<string[] | null>(null);
   const [settlingEnrollmentId, setSettlingEnrollmentId] = useState<string | null>(null);
+  const [confirmDeleteEnrollmentId, setConfirmDeleteEnrollmentId] = useState<string | null>(null);
+  const [deletingEnrollmentId, setDeletingEnrollmentId] = useState<string | null>(null);
+  const [confirmDeleteWaitlistId, setConfirmDeleteWaitlistId] = useState<string | null>(null);
+  const [deletingWaitlistId, setDeletingWaitlistId] = useState<string | null>(null);
   const [enrollmentFilter, setEnrollmentFilter] = useState<'all' | 'deposit_paid' | 'confirmed'>(
     'all'
   );
+  const [courseFilterId, setCourseFilterId] = useState<string>('all');
   const [enrollmentSearch, setEnrollmentSearch] = useState('');
   const [waitlistSearch, setWaitlistSearch] = useState('');
 
   const autoSyncedRef = useRef(false);
   const syncInFlightRef = useRef(false);
+
+  // Warn before unloading browser tab when any admin editor has unsaved edits
+  useEffect(() => {
+    const hasUnsaved = settingsDirty || courseDirty || cohortDirty;
+    if (!hasUnsaved) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [settingsDirty, courseDirty, cohortDirty]);
 
   // Sync Site Settings only when not actively editing
   useEffect(() => {
@@ -365,35 +225,52 @@ export function AdminConsolePage() {
     }
   }, [cohorts, selectedCohortId, featuredCohort, cohortDirty]);
 
-  // Load cohortPrivate for whichever cohort is currently selected
+  // Load cohortPrivate for whichever cohort is currently selected (never overwriting unsaved edits)
   useEffect(() => {
-    if (!authReady || !user || !isAdmin || !selectedCohortId) return;
+    if (!authReady || !user || !isAdmin || !selectedCohortId || cohortDirty) return;
     let active = true;
     getDoc(doc(db, 'cohortPrivate', selectedCohortId))
       .then((snap) => {
         if (!active) return;
         if (snap.exists()) {
-          const data = snap.data() as { communityGroupLink?: string };
-          if (data.communityGroupLink) {
-            setDraftGroupLink(data.communityGroupLink);
-            return;
-          }
+          const data = snap.data() as {
+            communityGroupLink?: string;
+            liveSessionLink?: string;
+            preWorkChecklistNote?: string;
+          };
+          setDraftGroupLink(data.communityGroupLink || '');
+          setDraftLiveSessionLink(data.liveSessionLink || '');
+          setDraftPreWorkNote(data.preWorkChecklistNote || '');
+          return;
         }
-        if (cohortPrivate?.cohortId === selectedCohortId && cohortPrivate.communityGroupLink) {
-          setDraftGroupLink(cohortPrivate.communityGroupLink);
+        if (cohortPrivate?.cohortId === selectedCohortId) {
+          setDraftGroupLink(cohortPrivate.communityGroupLink || '');
+          setDraftLiveSessionLink(cohortPrivate.liveSessionLink || '');
+          setDraftPreWorkNote(cohortPrivate.preWorkChecklistNote || '');
         } else {
           setDraftGroupLink('');
+          setDraftLiveSessionLink('');
+          setDraftPreWorkNote('');
         }
       })
       .catch((err) => {
-        handleFirestoreError(err, OperationType.GET, `cohortPrivate/${selectedCohortId}`);
+        if (!active) return;
+        setCohortNotice({
+          kind: 'error',
+          text: formatAdminError(err, `Unable to load private links for ${selectedCohortId}.`),
+        });
       });
     return () => {
       active = false;
     };
-  }, [authReady, user, isAdmin, selectedCohortId, cohortPrivate]);
+  }, [authReady, user, isAdmin, selectedCohortId, cohortPrivate, cohortDirty]);
 
   // --- AUTO-CALCULATED ANALYTICS & DERIVED FIELDS ---
+
+  const verifiedPaystackRefSet = useMemo(
+    () => (verifiedPaystackRefs ? new Set(verifiedPaystackRefs) : null),
+    [verifiedPaystackRefs]
+  );
 
   // Unique seat-holding enrollments (exclude 2nd installment balance transactions from seat count)
   const seatHoldingEnrollments = useMemo(
@@ -483,10 +360,43 @@ export function AdminConsolePage() {
     [courses, codeCourseId, featuredCourse]
   );
 
-  const codeLinkedCohort = useMemo(
-    () => cohorts.find((c) => c.courseId === codeSelectedCourse.id) || featuredCohort,
-    [cohorts, codeSelectedCourse.id, featuredCohort]
+  const codeCourseCohorts = useMemo(
+    () => cohorts.filter((c) => c.courseId === codeSelectedCourse.id),
+    [cohorts, codeSelectedCourse.id]
   );
+
+  const codeLinkedCohort = useMemo(
+    () =>
+      codeCourseCohorts.find((c) => c.id === codeCohortId) ||
+      resolveCourseCohort(codeSelectedCourse, cohorts) ||
+      featuredCohort,
+    [codeCourseCohorts, codeCohortId, codeSelectedCourse, cohorts, featuredCohort]
+  );
+
+  useEffect(() => {
+    if (codeLinkedCohort && codeLinkedCohort.id !== codeCohortId) {
+      setCodeCohortId(codeLinkedCohort.id);
+    }
+  }, [codeLinkedCohort, codeCohortId]);
+
+  // Keep Access Code Manager defaults synced with live Firestore course pricing unless admin edited manually
+  useEffect(() => {
+    if (codeFormDirty) return;
+    const ebLimit = parseMaxNumberFromRange(codeSelectedCourse.early_bird_limit, 7);
+    if (codeTierType === 'early_bird_full') {
+      setCodeAmountNgn(codeSelectedCourse.pricing.ngn_early_bird || '₦20,000');
+      setCodeFallbackUrl(codeSelectedCourse.pricing.paystack_early_url || '');
+      setCodeMaxUses(ebLimit);
+    } else if (codeTierType === 'early_bird_installment') {
+      setCodeAmountNgn(codeSelectedCourse.pricing.ngn_deposit || '₦15,000');
+      setCodeFallbackUrl(codeSelectedCourse.pricing.paystack_deposit_url || '');
+      setCodeMaxUses(ebLimit);
+    } else {
+      setCodeAmountNgn(codeSelectedCourse.pricing.ngn_deposit || '₦15,000');
+      setCodeFallbackUrl(codeSelectedCourse.pricing.paystack_deposit_url || '');
+      setCodeMaxUses(0);
+    }
+  }, [codeSelectedCourse, codeTierType, codeFormDirty]);
 
   const codeAutoCalc = useMemo(() => {
     const depositKobo = parseNairaToKobo(codeAmountNgn);
@@ -543,6 +453,9 @@ export function AdminConsolePage() {
     return [...adminEnrollments]
       .sort((a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt))
       .filter((item) => {
+        if (courseFilterId !== 'all' && item.courseId !== courseFilterId) {
+          return false;
+        }
         if (enrollmentFilter === 'deposit_paid' && item.paymentStatus !== 'deposit_paid') {
           return false;
         }
@@ -557,13 +470,16 @@ export function AdminConsolePage() {
           (item.accessCodeUsed || '').toLowerCase().includes(q)
         );
       });
-  }, [adminEnrollments, enrollmentFilter, enrollmentSearch]);
+  }, [adminEnrollments, courseFilterId, enrollmentFilter, enrollmentSearch]);
 
   const filteredWaitlists = useMemo(() => {
     const q = waitlistSearch.trim().toLowerCase();
     return [...adminWaitlists]
       .sort((a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt))
       .filter((item) => {
+        if (courseFilterId !== 'all' && item.courseId !== courseFilterId) {
+          return false;
+        }
         if (!q) return true;
         return (
           item.name.toLowerCase().includes(q) ||
@@ -572,7 +488,20 @@ export function AdminConsolePage() {
           item.level.toLowerCase().includes(q)
         );
       });
-  }, [adminWaitlists, waitlistSearch]);
+  }, [adminWaitlists, courseFilterId, waitlistSearch]);
+
+  const filteredEnrollmentTotals = useMemo(() => {
+    let kobo = 0;
+    let seats = 0;
+    for (const item of filteredEnrollments) {
+      if (item.amountPaid) kobo += parseNairaToKobo(item.amountPaid);
+      if (item.installmentStage !== 'balance') seats += 1;
+    }
+    return {
+      seats,
+      collectedLabel: formatNairaFromKobo(kobo),
+    };
+  }, [filteredEnrollments]);
 
   // Helper to update course pricing with auto-calculated balance
   const updateCoursePricing = (patch: Partial<CourseDocument['pricing']>) => {
@@ -589,10 +518,14 @@ export function AdminConsolePage() {
 
   const handleSelectCodeCourseOrTier = (nextCourseId: string, nextTier: AccessCodeTierType) => {
     const targetCourse = courses.find((c) => c.id === nextCourseId) || featuredCourse;
+    const defaultCohort = resolveCourseCohort(targetCourse, cohorts) || featuredCohort;
     setCodeCourseId(targetCourse.id);
+    setCodeCohortId(defaultCohort.id);
     setCodeTierType(nextTier);
     setCodeText(buildRandomCode(nextTier));
-    setCodeNotice('');
+    setCodeFormDirty(false);
+    setIsEditingExistingCode(false);
+    setCodeNotice(null);
 
     const ebLimit = parseMaxNumberFromRange(targetCourse.early_bird_limit, 7);
     if (nextTier === 'early_bird_full') {
@@ -610,12 +543,19 @@ export function AdminConsolePage() {
     }
   };
 
+  const handleResetCodeForm = () => {
+    setIsEditingExistingCode(false);
+    setCodeFormDirty(false);
+    setCodeText(buildRandomCode(codeTierType));
+    setCodeNotice(null);
+  };
+
   const sealPaidCourseGroupLink = async (
     rawUrl: string
   ): Promise<{ ok: boolean; sealed?: string; notice?: string }> => {
     const cleanUrl = rawUrl.trim();
     if (!cleanUrl) return { ok: true };
-    if (!/^https?:\/\//i.test(cleanUrl)) {
+    if (!safeExternalHref(cleanUrl)) {
       return { ok: false, notice: 'Paid course group link must start with https:// or http://.' };
     }
     if (!user) return { ok: false, notice: 'Sign in required to seal group link.' };
@@ -662,18 +602,44 @@ export function AdminConsolePage() {
 
   const handleSaveSiteSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSettingsNotice('');
+    setSettingsNotice(null);
     if (draftSettings.tagline.trim().length < 3 || draftSettings.current_year.trim().length < 4) {
-      setSettingsNotice('Tagline (min 3 chars) and Year (min 4 chars) are required.');
+      setSettingsNotice({
+        kind: 'error',
+        text: 'Tagline (min 3 chars) and Year (min 4 chars) are required.',
+      });
       return;
+    }
+    const urlChecks: Array<[string, string]> = [
+      ['Community URL', draftSettings.community_url],
+      ['Founder Portfolio URL', draftSettings.founder_portfolio_url],
+      ['Instagram URL', draftSettings.social_links.instagram],
+      ['X URL', draftSettings.social_links.x],
+      ['LinkedIn URL', draftSettings.social_links.linkedin],
+      ['YouTube URL', draftSettings.social_links.youtube],
+    ];
+    for (const [label, raw] of urlChecks) {
+      if (raw.trim() && !safeExternalHref(raw)) {
+        setSettingsNotice({
+          kind: 'error',
+          text: `${label} must be a valid https:// or http:// URL.`,
+        });
+        return;
+      }
     }
     setSavingSettings(true);
     try {
       await updateSiteSettings(draftSettings);
       setSettingsDirty(false);
-      setSettingsNotice('Site settings saved to Firestore. All global variables updated.');
+      setSettingsNotice({
+        kind: 'success',
+        text: 'Site settings saved to Firestore. All global variables updated.',
+      });
     } catch (err) {
-      setSettingsNotice(err instanceof Error ? err.message : 'Unable to save site settings.');
+      setSettingsNotice({
+        kind: 'error',
+        text: formatAdminError(err, 'Unable to save site settings.'),
+      });
     } finally {
       setSavingSettings(false);
     }
@@ -681,33 +647,133 @@ export function AdminConsolePage() {
 
   const handleSaveCourse = async (e: React.FormEvent) => {
     e.preventDefault();
-    setCourseNotice('');
+    setCourseNotice(null);
+    const candidateId = draftCourse.id
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]/g, '_')
+      .slice(0, 120);
+    const cleanSlug =
+      slugifyTitle(draftCourse.slug || candidateId) || slugifyTitle(candidateId) || candidateId;
+    const cleanLessonSlug =
+      slugifyTitle(draftCourse.free_lesson.slug || `${cleanSlug}-preview`) ||
+      `${cleanSlug}-preview`;
+
     if (
-      draftCourse.id.trim().length < 2 ||
-      draftCourse.slug.trim().length < 2 ||
+      candidateId.length < 2 ||
+      cleanSlug.length < 2 ||
       draftCourse.title.trim().length < 3 ||
       draftCourse.subtitle.trim().length < 3 ||
       draftCourse.track.trim().length < 2
     ) {
-      setCourseNotice(
-        'Course ID, slug, title (3+ chars), subtitle (3+ chars), and track are required.'
-      );
+      setCourseNotice({
+        kind: 'error',
+        text: 'Course ID, slug, title (3+ chars), subtitle (3+ chars), and track are required.',
+      });
       return;
     }
+
+    if (isCreatingNew && courses.some((c) => c.id === candidateId)) {
+      setCourseNotice({
+        kind: 'error',
+        text: `A course with ID "${candidateId}" already exists. Edit the Document ID before saving a new course.`,
+      });
+      return;
+    }
+
+    const duplicateSlugCourse = courses.find((c) => c.id !== candidateId && c.slug === cleanSlug);
+    if (duplicateSlugCourse) {
+      setCourseNotice({
+        kind: 'error',
+        text: `URL slug "${cleanSlug}" is already used by "${duplicateSlugCourse.title}". Choose a unique slug.`,
+      });
+      return;
+    }
+
+    const standardSplit = computeBalanceSplit(
+      draftCourse.pricing.ngn_standard,
+      draftCourse.pricing.ngn_deposit
+    );
+    if (
+      draftCourse.pricing.show_installments &&
+      standardSplit.totalKobo > 0 &&
+      standardSplit.depositKobo >= standardSplit.totalKobo
+    ) {
+      setCourseNotice({
+        kind: 'error',
+        text: 'NGN Deposit must be strictly less than NGN Standard when installments are enabled.',
+      });
+      return;
+    }
+
+    const previousCourse = courses.find((c) => c.id === candidateId);
+
     setSavingCourse(true);
     try {
-      // Ensure auto-calculated balance & clean line-separated arrays before saving
-      const standardSplit = computeBalanceSplit(
-        draftCourse.pricing.ngn_standard,
-        draftCourse.pricing.ngn_deposit
-      );
+      const cleanedDeliverables = draftCourse.deliverables
+        .map((d) => ({
+          ...d,
+          title: d.title.trim(),
+          description: d.description.trim(),
+        }))
+        .filter((d) => d.title.length > 0 || d.description.length > 0);
+
+      const cleanedCurriculum = draftCourse.curriculum
+        .map((grp) => ({
+          group_label: grp.group_label.trim() || 'Module',
+          items: grp.items
+            .map((item) => ({
+              ...item,
+              step_label: item.step_label.trim(),
+              title: item.title.trim(),
+              summary: item.summary.trim(),
+              deliverable_output: (item.deliverable_output || '').trim(),
+            }))
+            .filter((item) => item.title.length > 0 || item.summary.length > 0),
+        }))
+        .filter((grp) => grp.group_label.length > 0);
+
+      const cleanedTakeaways = draftCourse.free_lesson.key_takeaways
+        .map((kt) => ({
+          title: kt.title.trim(),
+          description: kt.description.trim(),
+        }))
+        .filter((kt) => kt.title.length > 0 || kt.description.length > 0);
+
+      const cleanedFaqs = draftCourse.faqs
+        .map((f) => ({
+          question: f.question.trim(),
+          answer: f.answer.trim(),
+        }))
+        .filter((f) => f.question.length > 0 || f.answer.length > 0);
+
+      const cleanedTestimonials = draftCourse.testimonials
+        .map((t) => ({
+          ...t,
+          student_name: t.student_name.trim(),
+          role_or_school: t.role_or_school.trim(),
+          quote: t.quote.trim(),
+          live_project_url: (t.live_project_url || '').trim(),
+        }))
+        .filter((t) => t.student_name.length > 0 || t.quote.length > 0);
+
       let nextCourse: CourseDocument = {
         ...draftCourse,
+        id: candidateId,
+        slug: cleanSlug,
+        free_lesson: {
+          ...draftCourse.free_lesson,
+          slug: cleanLessonSlug,
+          key_takeaways: cleanedTakeaways,
+        },
         problem: {
           ...draftCourse.problem,
           paragraphs: draftCourse.problem.paragraphs.map((p) => p.trim()).filter(Boolean),
         },
+        deliverables: cleanedDeliverables,
+        curriculum: cleanedCurriculum,
         prerequisites: draftCourse.prerequisites.map((p) => p.trim()).filter(Boolean),
+        faqs: cleanedFaqs,
+        testimonials: cleanedTestimonials,
         pricing: {
           ...draftCourse.pricing,
           ngn_balance: standardSplit.balanceLabel,
@@ -715,44 +781,86 @@ export function AdminConsolePage() {
       };
 
       let sealMessage = '';
-      if (draftPaidGroupLink.trim()) {
-        const sealResult = await sealPaidCourseGroupLink(draftPaidGroupLink);
+      const cleanPaidLink = draftPaidGroupLink.trim();
+      if (cleanPaidLink) {
+        const sealResult = await sealPaidCourseGroupLink(cleanPaidLink);
         if (!sealResult.ok) {
-          setCourseNotice(sealResult.notice || 'Unable to seal paid course group link.');
+          setCourseNotice({
+            kind: 'error',
+            text: sealResult.notice || 'Unable to seal paid course group link.',
+          });
           setSavingCourse(false);
           return;
         }
         if (sealResult.sealed) {
           nextCourse = { ...nextCourse, sealed_group_link: sealResult.sealed };
-          sealMessage = ' Paid course WhatsApp link encrypted & sealed.';
+          sealMessage = ' Paid course WhatsApp link encrypted & synced to cohort.';
         }
       }
 
       const savedId = await saveCourseDocument(nextCourse);
 
-      // Auto-sync matching cohort pricing/limits or auto-provision a cohort for brand-new courses
-      const existingCohort = cohorts.find((c) => c.courseId === savedId);
+      // Keep featured_course_slug valid if the highlighted course's slug changed
+      if (
+        previousCourse &&
+        previousCourse.slug === siteSettings.featured_course_slug &&
+        cleanSlug !== previousCourse.slug
+      ) {
+        await updateSiteSettings({
+          ...siteSettings,
+          featured_course_slug: cleanSlug,
+        });
+      }
+
+      // Auto-sync the primary matching cohort (using resolveCourseCohort) or auto-provision a cohort for brand-new courses
+      const existingCohort = resolveCourseCohort({ ...nextCourse, id: savedId }, cohorts);
+      let linkedCohortId = '';
       if (existingCohort) {
-        const ebLimit = Math.min(
-          existingCohort.capacity,
-          parseMaxNumberFromRange(nextCourse.early_bird_limit, existingCohort.earlyBird.limit)
+        const nextCapacity = Math.min(
+          500,
+          Math.max(1, parseMaxNumberFromRange(nextCourse.seat_cap, existingCohort.capacity))
         );
         const enrolledCount = seatHoldingEnrollments.filter(
           (enr) => enr.cohortId === existingCohort.id
         ).length;
+        const nextSeatsLeft = Math.max(0, nextCapacity - enrolledCount);
+        const ebLimit = Math.min(
+          nextCapacity,
+          Math.max(0, parseMaxNumberFromRange(nextCourse.early_bird_limit, existingCohort.earlyBird.limit))
+        );
         const ebUsed = seatHoldingEnrollments.filter(
           (enr) =>
             enr.cohortId === existingCohort.id &&
             (enr.tierType === 'early_bird_full' || enr.tierType === 'early_bird_installment')
         ).length;
+        const nextCohortStatus: Cohort['status'] =
+          nextCourse.status === 'self_paced'
+            ? 'self-paced'
+            : nextCourse.status === 'closed' || (nextSeatsLeft === 0 && (nextCourse.status === 'early_bird' || nextCourse.status === 'standard'))
+              ? 'full'
+              : nextCourse.status === 'early_bird' || nextCourse.status === 'standard'
+                ? 'open'
+                : 'waitlist';
+        const nextCohortName =
+          nextCourse.status === 'self_paced'
+            ? 'Self-Paced Edition'
+            : nextCourse.cohort_number !== null &&
+                (/^cohort\s+\d+$/i.test(existingCohort.name.trim()) ||
+                  existingCohort.name === 'Self-Paced Edition')
+              ? `Cohort ${nextCourse.cohort_number}`
+              : existingCohort.name;
 
-        await updateCohort({
+        const syncedCohort: Cohort = {
           ...existingCohort,
+          name: nextCohortName,
+          status: nextCohortStatus,
+          capacity: nextCapacity,
+          seatsLeft: nextSeatsLeft,
           depositPrice: nextCourse.pricing.ngn_deposit,
           balancePrice: standardSplit.balanceLabel,
-          seatsLeft: Math.max(0, existingCohort.capacity - enrolledCount),
           earlyBird: {
             ...existingCohort.earlyBird,
+            active: ebLimit > 0,
             limit: ebLimit,
             seatsLeft: Math.max(0, ebLimit - ebUsed),
           },
@@ -764,30 +872,69 @@ export function AdminConsolePage() {
               return {
                 ...tier,
                 price: nextCourse.pricing.ngn_standard,
-                limit: existingCohort.capacity,
+                limit: nextCapacity,
               };
             }
             return tier;
           }),
-        });
+        };
+
+        await updateCohort(syncedCohort);
+        linkedCohortId = syncedCohort.id;
+        if (draftCohort.id === syncedCohort.id && !cohortDirty) {
+          setDraftCohort(syncedCohort);
+        }
       } else {
         const autoCohort = buildDefaultCohortForCourse({ ...nextCourse, id: savedId });
         await updateCohort(autoCohort);
+        linkedCohortId = autoCohort.id;
+      }
+
+      if (cleanPaidLink && linkedCohortId) {
+        let existingLive = '';
+        let existingPreWork = '';
+        try {
+          const privSnap = await getDoc(doc(db, 'cohortPrivate', linkedCohortId));
+          if (privSnap.exists()) {
+            const pData = privSnap.data() as {
+              liveSessionLink?: string;
+              preWorkChecklistNote?: string;
+            };
+            existingLive = pData.liveSessionLink || '';
+            existingPreWork = pData.preWorkChecklistNote || '';
+          }
+        } catch {
+          // Preserve defaults if private doc does not exist yet
+        }
+        await updateCohortPrivate({
+          cohortId: linkedCohortId,
+          communityGroupLink: cleanPaidLink,
+          liveSessionLink: existingLive,
+          preWorkChecklistNote: existingPreWork,
+        });
+        if (selectedCohortId === linkedCohortId) {
+          setDraftGroupLink(cleanPaidLink);
+        }
       }
 
       setDraftCourse({ ...nextCourse, id: savedId });
       setDraftPaidGroupLink('');
       setIsCreatingNew(false);
       setCourseDirty(false);
+      setPendingCourseSwitchId(null);
       setCustomIdTouched(false);
       setCustomSlugTouched(false);
       setConfirmDeleteId(null);
       setSelectedCourseId(savedId);
-      setCourseNotice(
-        `Saved "${nextCourse.title}" (${nextCourse.status}) & synced cohort pricing/balance.${sealMessage}`
-      );
+      setCourseNotice({
+        kind: 'success',
+        text: `Saved "${nextCourse.title}" (${nextCourse.status}) & synced cohort status, capacity, and pricing.${sealMessage}`,
+      });
     } catch (err) {
-      setCourseNotice(err instanceof Error ? err.message : 'Unable to save course document.');
+      setCourseNotice({
+        kind: 'error',
+        text: formatAdminError(err, 'Unable to save course document.'),
+      });
     } finally {
       setSavingCourse(false);
     }
@@ -795,26 +942,65 @@ export function AdminConsolePage() {
 
   const handleCreateAccessCode = async (e: React.FormEvent) => {
     e.preventDefault();
-    setCodeNotice('');
+    setCodeNotice(null);
     const normalizedCode = codeText.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
     if (normalizedCode.length < 4) {
-      setCodeNotice('Code must be at least 4 uppercase letters or numbers.');
+      setCodeNotice({
+        kind: 'error',
+        text: 'Code must be at least 4 uppercase letters or numbers.',
+      });
       return;
     }
+    const existingCode = adminAccessCodes.find((c) => c.code === normalizedCode);
+    if (existingCode && existingCode.courseId !== codeSelectedCourse.id) {
+      const boundCourse = courses.find((c) => c.id === existingCode.courseId);
+      setCodeNotice({
+        kind: 'error',
+        text: `Code "${normalizedCode}" already belongs to "${boundCourse?.title || existingCode.courseId}". Use a new code string for "${codeSelectedCourse.title}".`,
+      });
+      return;
+    }
+
     const amountKobo = codeAutoCalc.depositKobo;
     if (amountKobo < 10000) {
-      setCodeNotice('Enter a valid NGN amount (at least ₦100).');
+      setCodeNotice({
+        kind: 'error',
+        text: 'Enter a valid NGN amount (at least ₦100).',
+      });
       return;
     }
-    if (codeAutoCalc.isInstallment && codeAutoCalc.balanceKobo <= 0) {
-      setCodeNotice(
-        `Installment deposit (${formatNairaFromKobo(amountKobo)}) must be less than the course tier price (${codeAutoCalc.tierTotalLabel}).`
-      );
+    if (codeFallbackUrl.trim() && !safeExternalHref(codeFallbackUrl)) {
+      setCodeNotice({
+        kind: 'error',
+        text: 'Static Paystack Fallback URL must start with https:// or http://.',
+      });
       return;
+    }
+    if (codeAutoCalc.isInstallment) {
+      if (codeAutoCalc.tierTotalKobo < 10000) {
+        setCodeNotice({
+          kind: 'error',
+          text: `Set a valid course tier price on "${codeSelectedCourse.title}" before creating an installment code.`,
+        });
+        return;
+      }
+      if (codeAutoCalc.balanceKobo <= 0) {
+        setCodeNotice({
+          kind: 'error',
+          text: `Installment deposit (${formatNairaFromKobo(amountKobo)}) must be less than the course tier price (${codeAutoCalc.tierTotalLabel}).`,
+        });
+        return;
+      }
     }
 
     setSavingCode(true);
     try {
+      const preservedUsedCount = existingCode
+        ? Math.max(existingCode.usedCount || 0, liveCodeUseMap.get(normalizedCode) || 0)
+        : liveCodeUseMap.get(normalizedCode) || 0;
+      const safeMaxUses = Math.max(0, Math.round(Number(codeMaxUses) || 0));
+      const isCappedOut = safeMaxUses > 0 && preservedUsedCount >= safeMaxUses;
+
       const isWaitlisted =
         codeTierType === 'early_bird_full' || codeTierType === 'early_bird_installment';
       const paymentPlan = codeTierType === 'early_bird_full' ? 'full' : 'installment';
@@ -832,21 +1018,29 @@ export function AdminConsolePage() {
           balanceLabel: paymentPlan === 'installment' ? codeAutoCalc.balanceLabel : '',
           balanceKobo: paymentPlan === 'installment' ? codeAutoCalc.balanceKobo : 0,
           amountKobo,
-          maxUses: Math.max(0, Math.round(Number(codeMaxUses) || 0)),
-          usedCount: 0,
-          active: true,
+          maxUses: safeMaxUses,
+          usedCount: preservedUsedCount,
+          active: !isCappedOut,
           paystackFallbackUrl: codeFallbackUrl.trim(),
         },
-        true
+        !existingCode
       );
-      setCodeNotice(
-        paymentPlan === 'installment'
-          ? `Saved installment code ${normalizedCode} (${formatNairaFromKobo(amountKobo)} deposit + ${codeAutoCalc.balanceLabel} balance).`
-          : `Saved early-bird code ${normalizedCode} (${formatNairaFromKobo(amountKobo)} full payment).`
-      );
+      setCodeNotice({
+        kind: 'success',
+        text: existingCode
+          ? `Updated ${normalizedCode} (${preservedUsedCount} existing uses preserved).`
+          : paymentPlan === 'installment'
+            ? `Saved installment code ${normalizedCode} (${formatNairaFromKobo(amountKobo)} deposit + ${codeAutoCalc.balanceLabel} balance).`
+            : `Saved early-bird code ${normalizedCode} (${formatNairaFromKobo(amountKobo)} full payment).`,
+      });
+      setIsEditingExistingCode(false);
+      setCodeFormDirty(false);
       setCodeText(buildRandomCode(codeTierType));
     } catch (err) {
-      setCodeNotice(err instanceof Error ? err.message : 'Unable to save access code.');
+      setCodeNotice({
+        kind: 'error',
+        text: formatAdminError(err, 'Unable to save access code.'),
+      });
     } finally {
       setSavingCode(false);
     }
@@ -860,42 +1054,177 @@ export function AdminConsolePage() {
         setCopiedCodeId((prev) => (prev === key ? null : prev));
       }, 2200);
     } catch {
-      setCodeNotice('Clipboard access blocked. Copy the code manually from the list.');
+      setCodeNotice({
+        kind: 'error',
+        text: 'Clipboard access blocked. Copy the code manually from the list.',
+      });
     }
   };
 
   const handleDeleteCourse = async (courseId: string) => {
     if (courses.length <= 1) {
-      setCourseNotice('At least one course must remain in the catalog.');
+      setCourseNotice({
+        kind: 'error',
+        text: 'At least one course must remain in the catalog.',
+      });
       setConfirmDeleteId(null);
       return;
     }
+    const existingEnrollments = seatHoldingEnrollments.filter((e) => e.courseId === courseId);
+    if (existingEnrollments.length > 0) {
+      setCourseNotice({
+        kind: 'error',
+        text: `Cannot delete "${courseId}" while ${existingEnrollments.length} enrolled seat(s) exist. Uncheck "Published on public site" and set Status to "closed" to archive it safely.`,
+      });
+      setConfirmDeleteId(null);
+      return;
+    }
+
+    const deletedCourse = courses.find((c) => c.id === courseId);
     setDeletingCourse(true);
-    setCourseNotice('');
+    setCourseNotice(null);
     try {
+      const linkedCohorts = cohorts.filter((c) => c.courseId === courseId);
+      const linkedCodes = adminAccessCodes.filter((c) => c.courseId === courseId);
+
+      for (const ch of linkedCohorts) {
+        await deleteCohortPrivate(ch.id);
+        await deleteCohort(ch.id);
+      }
+      for (const codeDoc of linkedCodes) {
+        await deleteAccessCode(codeDoc.id);
+      }
       await deleteCourseDocument(courseId);
+
       const remaining = courses.filter((c) => c.id !== courseId);
+      if (
+        deletedCourse &&
+        deletedCourse.slug === siteSettings.featured_course_slug &&
+        remaining[0]
+      ) {
+        await updateSiteSettings({
+          ...siteSettings,
+          featured_course_slug: remaining[0].slug,
+        });
+      }
       if (remaining.length > 0) {
         setSelectedCourseId(remaining[0].id);
         setDraftCourse(remaining[0]);
         setCourseDirty(false);
       }
       setConfirmDeleteId(null);
-      setCourseNotice(`Deleted course "${courseId}" from Firestore.`);
+      setCourseNotice({
+        kind: 'success',
+        text: `Deleted course "${courseId}" and cleaned up ${linkedCohorts.length} cohort(s) & ${linkedCodes.length} code(s).`,
+      });
     } catch (err) {
-      setCourseNotice(err instanceof Error ? err.message : 'Unable to delete course.');
+      setCourseNotice({
+        kind: 'error',
+        text: formatAdminError(err, 'Unable to delete course.'),
+      });
     } finally {
       setDeletingCourse(false);
     }
   };
 
+  const handleCreateNextCohort = async (targetCourse: CourseDocument) => {
+    setCohortNotice(null);
+    setSavingCohort(true);
+    try {
+      const nextCohort = buildNextCohortForCourse(targetCourse, cohorts);
+      await updateCohort(nextCohort);
+      setSelectedCohortId(nextCohort.id);
+      setDraftCohort(nextCohort);
+      setDraftGroupLink('');
+      setDraftLiveSessionLink('');
+      setDraftPreWorkNote('');
+      setCohortDirty(false);
+      setConfirmDeleteCohortId(null);
+      setCohortNotice({
+        kind: 'success',
+        text: `Created ${nextCohort.name} for "${targetCourse.title}" (${nextCohort.capacity} capacity).`,
+      });
+    } catch (err) {
+      setCohortNotice({
+        kind: 'error',
+        text: formatAdminError(err, 'Unable to create new cohort.'),
+      });
+    } finally {
+      setSavingCohort(false);
+    }
+  };
+
+  const handleDeleteEmptyCohort = async (cohortId: string) => {
+    if (cohorts.length <= 1) {
+      setCohortNotice({
+        kind: 'error',
+        text: 'At least one cohort must remain active in Firestore.',
+      });
+      setConfirmDeleteCohortId(null);
+      return;
+    }
+    const enrolledInCohort = seatHoldingEnrollments.filter((e) => e.cohortId === cohortId).length;
+    if (enrolledInCohort > 0) {
+      setCohortNotice({
+        kind: 'error',
+        text: `Cannot delete cohort with ${enrolledInCohort} enrolled student(s).`,
+      });
+      setConfirmDeleteCohortId(null);
+      return;
+    }
+    setDeletingCohort(true);
+    setCohortNotice(null);
+    try {
+      await deleteCohortPrivate(cohortId);
+      await deleteCohort(cohortId);
+      const remaining = cohorts.filter((c) => c.id !== cohortId);
+      if (remaining[0]) {
+        setSelectedCohortId(remaining[0].id);
+        setDraftCohort(remaining[0]);
+      }
+      setConfirmDeleteCohortId(null);
+      setCohortDirty(false);
+      setCohortNotice({
+        kind: 'success',
+        text: `Deleted empty cohort "${cohortId}".`,
+      });
+    } catch (err) {
+      setCohortNotice({
+        kind: 'error',
+        text: formatAdminError(err, 'Unable to delete empty cohort.'),
+      });
+    } finally {
+      setDeletingCohort(false);
+    }
+  };
+
   const handleSaveCohortAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setCohortNotice('');
+    setCohortNotice(null);
 
     const cleanGroupLink = draftGroupLink.trim();
-    if (cleanGroupLink.length > 0 && cleanGroupLink.length < 8) {
-      setCohortNotice('Private group invite link must be a valid URL (at least 8 characters).');
+    const cleanLiveLink = draftLiveSessionLink.trim();
+    const cleanPreWorkNote = draftPreWorkNote.trim();
+
+    if (cleanGroupLink.length > 0 && (cleanGroupLink.length < 8 || !safeExternalHref(cleanGroupLink))) {
+      setCohortNotice({
+        kind: 'error',
+        text: 'Private group invite link must be a valid https:// or http:// URL.',
+      });
+      return;
+    }
+    if (cleanLiveLink.length > 0 && !safeExternalHref(cleanLiveLink)) {
+      setCohortNotice({
+        kind: 'error',
+        text: 'Live session link must be a valid https:// or http:// URL.',
+      });
+      return;
+    }
+    if ((cleanLiveLink.length > 0 || cleanPreWorkNote.length > 0) && cleanGroupLink.length < 8) {
+      setCohortNotice({
+        kind: 'error',
+        text: 'Enter the Private WhatsApp / Discord group invite link first before saving live session link or pre-work notes.',
+      });
       return;
     }
 
@@ -922,12 +1251,23 @@ export function AdminConsolePage() {
       );
       const safeEbLeft = Math.max(0, safeEbLimit - draftCohortMetrics.earlyBirdUsed);
 
+      const isSelfPacedCourse =
+        targetCourse.delivery_mode === 'self_paced' || targetCourse.status === 'self_paced';
+      const syncedStatus: Cohort['status'] = isSelfPacedCourse
+        ? 'self-paced'
+        : safeSeatsLeft === 0 && draftCohort.status === 'open'
+          ? 'full'
+          : safeSeatsLeft > 0 && draftCohort.status === 'full'
+            ? 'open'
+            : draftCohort.status;
+
       const syncedCohort: Cohort = {
         ...draftCohort,
+        status: syncedStatus,
         name:
           draftCohort.name.trim().length >= 2
             ? draftCohort.name.trim()
-            : targetCourse.status === 'self_paced'
+            : isSelfPacedCourse
               ? 'Self-Paced Edition'
               : 'Cohort 1',
         start: draftCohort.start.trim().length >= 3 ? draftCohort.start.trim() : 'TBA 2027',
@@ -943,9 +1283,19 @@ export function AdminConsolePage() {
         balancePrice: split.balanceLabel || draftCohort.balancePrice,
         earlyBird: {
           ...draftCohort.earlyBird,
+          active: safeEbLimit > 0,
           limit: safeEbLimit,
           seatsLeft: safeEbLeft,
         },
+        tiers: draftCohort.tiers.map((tier) => {
+          if (tier.id === 'early-bird') {
+            return { ...tier, price: targetCourse.pricing.ngn_early_bird || tier.price, limit: safeEbLimit };
+          }
+          if (tier.id === 'standard') {
+            return { ...tier, price: targetCourse.pricing.ngn_standard || tier.price, limit: safeCapacity };
+          }
+          return tier;
+        }),
       };
 
       await updateCohort(syncedCohort);
@@ -955,28 +1305,30 @@ export function AdminConsolePage() {
         await updateCohortPrivate({
           cohortId: syncedCohort.id,
           communityGroupLink: cleanGroupLink,
-          liveSessionLink: cohortPrivate?.liveSessionLink || '',
-          preWorkChecklistNote: cohortPrivate?.preWorkChecklistNote || '',
+          liveSessionLink: cleanLiveLink,
+          preWorkChecklistNote: cleanPreWorkNote,
         });
 
-        if (/^https?:\/\//i.test(cleanGroupLink)) {
-          const sealRes = await sealPaidCourseGroupLink(cleanGroupLink);
-          if (sealRes.ok && sealRes.sealed) {
-            await saveCourseDocument({ ...targetCourse, sealed_group_link: sealRes.sealed });
-            sealedNote = ' & encrypted onto course checkout verification';
-          } else if (sealRes.notice) {
-            sealedNote = ` (Group link saved privately; encryption skipped: ${sealRes.notice})`;
-          }
+        const sealRes = await sealPaidCourseGroupLink(cleanGroupLink);
+        if (sealRes.ok && sealRes.sealed) {
+          await saveCourseDocument({ ...targetCourse, sealed_group_link: sealRes.sealed });
+          sealedNote = ' & encrypted onto course checkout verification';
+        } else if (sealRes.notice) {
+          sealedNote = ` (Group link saved privately; encryption skipped: ${sealRes.notice})`;
         }
       }
 
       setDraftCohort(syncedCohort);
       setCohortDirty(false);
-      setCohortNotice(
-        `Cohort schedule & auto-calculated seats (${safeSeatsLeft} left) saved${sealedNote}.`
-      );
+      setCohortNotice({
+        kind: 'success',
+        text: `Cohort operations saved (${safeSeatsLeft} seats left, status: ${syncedStatus})${sealedNote}.`,
+      });
     } catch (err) {
-      setCohortNotice(err instanceof Error ? err.message : 'Unable to save cohort changes.');
+      setCohortNotice({
+        kind: 'error',
+        text: formatAdminError(err, 'Unable to save cohort changes.'),
+      });
     } finally {
       setSavingCohort(false);
     }
@@ -984,34 +1336,155 @@ export function AdminConsolePage() {
 
   const handleManualSettle = async (enrollmentId: string) => {
     setSettlingEnrollmentId(enrollmentId);
-    setPaystackSyncNotice('');
+    setPaystackSyncNotice(null);
     try {
       await settleInstallmentEnrollment(enrollmentId);
-      setPaystackSyncNotice('Marked installment balance as paid in full (₦0 remaining).');
+      setPaystackSyncNotice({
+        kind: 'success',
+        text: 'Marked installment balance as paid in full (₦0 remaining).',
+      });
     } catch (err) {
-      setPaystackSyncNotice(
-        err instanceof Error ? err.message : 'Unable to mark installment settled.'
-      );
+      setPaystackSyncNotice({
+        kind: 'error',
+        text: formatAdminError(err, 'Unable to mark installment settled.'),
+      });
     } finally {
       setSettlingEnrollmentId(null);
     }
   };
 
+  const handleDeleteEnrollmentRow = async (enrollmentId: string) => {
+    const target = adminEnrollments.find((e) => e.id === enrollmentId);
+    setDeletingEnrollmentId(enrollmentId);
+    setPaystackSyncNotice(null);
+    try {
+      await deleteEnrollment(enrollmentId);
+      setConfirmDeleteEnrollmentId(null);
+
+      if (target && target.installmentStage !== 'balance') {
+        const remainingForCohort = seatHoldingEnrollments.filter(
+          (e) => e.id !== enrollmentId && e.cohortId === target.cohortId
+        );
+        const affectedCohort = cohorts.find((c) => c.id === target.cohortId);
+        if (affectedCohort) {
+          const ebUsed = remainingForCohort.filter(
+            (e) => e.tierType === 'early_bird_full' || e.tierType === 'early_bird_installment'
+          ).length;
+          const nextSeatsLeft = Math.max(0, affectedCohort.capacity - remainingForCohort.length);
+          const nextEbLeft = Math.max(0, (affectedCohort.earlyBird?.limit || 0) - ebUsed);
+          const linkedCourse = courses.find((c) => c.id === affectedCohort.courseId);
+          const isLiveCohort =
+            linkedCourse?.delivery_mode !== 'self_paced' && linkedCourse?.status !== 'self_paced';
+          const nextStatus =
+            isLiveCohort && affectedCohort.status === 'full' && nextSeatsLeft > 0
+              ? 'open'
+              : affectedCohort.status;
+          await updateCohort({
+            ...affectedCohort,
+            status: nextStatus,
+            seatsLeft: nextSeatsLeft,
+            earlyBird: {
+              ...affectedCohort.earlyBird,
+              seatsLeft: nextEbLeft,
+            },
+          });
+          if (draftCohort.id === affectedCohort.id && !cohortDirty) {
+            setDraftCohort((prev) => ({
+              ...prev,
+              status: nextStatus,
+              seatsLeft: nextSeatsLeft,
+              earlyBird: { ...prev.earlyBird, seatsLeft: nextEbLeft },
+            }));
+          }
+        }
+
+        if (target.accessCodeUsed) {
+          const codeKey = target.accessCodeUsed.trim().toUpperCase();
+          const usedCodeDoc = adminAccessCodes.find((c) => c.code.toUpperCase() === codeKey);
+          if (usedCodeDoc) {
+            const nextUses = seatHoldingEnrollments.filter(
+              (e) =>
+                e.id !== enrollmentId && e.accessCodeUsed?.trim().toUpperCase() === codeKey
+            ).length;
+            await saveAccessCode(
+              {
+                id: usedCodeDoc.id,
+                code: usedCodeDoc.code,
+                courseId: usedCodeDoc.courseId,
+                cohortId: usedCodeDoc.cohortId,
+                tierType: usedCodeDoc.tierType,
+                isWaitlisted: usedCodeDoc.isWaitlisted,
+                paymentPlan: usedCodeDoc.paymentPlan,
+                amountLabel: usedCodeDoc.amountLabel,
+                balanceLabel: usedCodeDoc.balanceLabel || '',
+                balanceKobo: usedCodeDoc.balanceKobo || 0,
+                amountKobo: usedCodeDoc.amountKobo,
+                maxUses: usedCodeDoc.maxUses,
+                usedCount: nextUses,
+                active: usedCodeDoc.maxUses > 0 ? nextUses < usedCodeDoc.maxUses : usedCodeDoc.active,
+                paystackFallbackUrl: usedCodeDoc.paystackFallbackUrl || '',
+              },
+              false
+            );
+          }
+        }
+      }
+
+      setPaystackSyncNotice({
+        kind: 'success',
+        text: 'Removed enrollment entry & updated seat/code counters.',
+      });
+    } catch (err) {
+      setPaystackSyncNotice({
+        kind: 'error',
+        text: formatAdminError(err, 'Unable to delete enrollment entry.'),
+      });
+    } finally {
+      setDeletingEnrollmentId(null);
+    }
+  };
+
+  const handleDeleteWaitlistRow = async (entryId: string) => {
+    setDeletingWaitlistId(entryId);
+    try {
+      await deleteWaitlistEntry(entryId);
+      setConfirmDeleteWaitlistId(null);
+      setPaystackSyncNotice({
+        kind: 'success',
+        text: 'Removed waitlist entry from Firestore.',
+      });
+    } catch (err) {
+      setPaystackSyncNotice({
+        kind: 'error',
+        text: formatAdminError(err, 'Unable to delete waitlist entry.'),
+      });
+    } finally {
+      setDeletingWaitlistId(null);
+    }
+  };
+
   const handleSeedSync = async () => {
     setSyncingSeed(true);
-    setSettingsNotice('');
-    setCourseNotice('');
+    setConfirmSeedReset(false);
+    setSettingsNotice(null);
+    setCourseNotice(null);
     try {
       await seedFirestoreCatalog();
       setCourseDirty(false);
       setSettingsDirty(false);
       setCohortDirty(false);
-      setSettingsNotice('Unified site_settings and initial courses synced to Firestore.');
-      setCourseNotice('Unified site_settings and initial courses synced to Firestore.');
+      setSettingsNotice({
+        kind: 'success',
+        text: 'Unified site_settings and initial courses synced to Firestore.',
+      });
+      setCourseNotice({
+        kind: 'success',
+        text: 'Unified site_settings and initial courses synced to Firestore.',
+      });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to sync seed data.';
-      setSettingsNotice(msg);
-      setCourseNotice(msg);
+      const msg = formatAdminError(err, 'Failed to sync seed data.');
+      setSettingsNotice({ kind: 'error', text: msg });
+      setCourseNotice({ kind: 'error', text: msg });
     } finally {
       setSyncingSeed(false);
     }
@@ -1022,9 +1495,7 @@ export function AdminConsolePage() {
       if (!user || syncInFlightRef.current) return;
       syncInFlightRef.current = true;
       setSyncingPaystack(true);
-      if (!isAuto) {
-        setPaystackSyncNotice('');
-      }
+      setPaystackSyncNotice(null);
       try {
         const idToken = await user.getIdToken();
         const response = await fetch('/api/paystack/transactions', {
@@ -1075,34 +1546,53 @@ export function AdminConsolePage() {
 
         if (!data) {
           if (!isAuto) {
-            setPaystackSyncNotice(
-              'Paystack backend route (/api/paystack/transactions) was not found on this URL. Re-deploy/re-share the app or open the Dev Preview URL so the backend server is active.'
-            );
+            const looksLikeHtml = /^\s*</i.test(rawText);
+            if (response.status === 404 || looksLikeHtml) {
+              setPaystackSyncNotice({
+                kind: 'error',
+                text: 'Paystack backend route (/api/paystack/transactions) was not found on this host (received HTML/404 instead of API JSON). Open the Dev Preview URL or redeploy the backend.',
+              });
+            } else {
+              setPaystackSyncNotice({
+                kind: 'error',
+                text: `Paystack backend error (HTTP ${response.status}) on /api/paystack/transactions. Redeploy the backend and verify PAYSTACK_SECRET_KEY.`,
+              });
+            }
           }
           return;
         }
 
         if (!response.ok) {
           if (!isAuto) {
-            setPaystackSyncNotice(
-              data.error || data.message || 'Unable to sync Paystack transactions.'
-            );
+            setPaystackSyncNotice({
+              kind: 'error',
+              text:
+                data.error ||
+                data.message ||
+                `Unable to sync Paystack transactions (HTTP ${response.status}).`,
+            });
           }
           return;
         }
 
         if (data.configured === false) {
+          setVerifiedPaystackRefs(null);
           if (!isAuto) {
-            setPaystackSyncNotice(
-              'Add PAYSTACK_SECRET_KEY in your host environment variables (Vercel -> Settings -> Environment Variables, or AI Studio -> Settings -> Secrets) and redeploy to enable Paystack sync.'
-            );
+            setPaystackSyncNotice({
+              kind: 'error',
+              text: 'Add PAYSTACK_SECRET_KEY in your host environment variables and redeploy to enable Paystack sync.',
+            });
           }
           return;
         }
 
         const transactions = Array.isArray(data.transactions) ? data.transactions : [];
+        setVerifiedPaystackRefs(
+          transactions.map((tx) => (tx.reference || '').trim()).filter(Boolean)
+        );
         let importedCount = 0;
         let settledCount = 0;
+        let skippedCount = 0;
         const codeUseCounts = new Map<string, number>();
         const settledParentRefs = new Set<string>();
 
@@ -1150,14 +1640,20 @@ export function AdminConsolePage() {
           );
           if (alreadyRecorded) continue;
 
-          const targetCohortId = tx.cohortId || featuredCohort.id;
+          const matchedCohortByTx = tx.cohortId
+            ? cohorts.find((ch) => ch.id === tx.cohortId)
+            : undefined;
           const targetCourse =
             courses.find((c) => c.id === tx.courseId) ||
-            courses.find((c) => {
-              const cCohort = cohorts.find((ch) => ch.id === targetCohortId);
-              return cCohort ? c.id === cCohort.courseId : false;
-            }) ||
+            (matchedCohortByTx
+              ? courses.find((c) => c.id === matchedCohortByTx.courseId)
+              : undefined) ||
             featuredCourse;
+          const resolvedCohortForCourse =
+            matchedCohortByTx && matchedCohortByTx.courseId === targetCourse.id
+              ? matchedCohortByTx
+              : resolveCourseCohort(targetCourse, cohorts) || featuredCohort;
+          const targetCohortId = resolvedCohortForCourse.id;
 
           const safeName =
             (tx.customerName || '').trim().length >= 2
@@ -1168,38 +1664,42 @@ export function AdminConsolePage() {
           const safePhone =
             (tx.phone || '').trim().length >= 6 ? tx.phone.trim() : 'Provided at Paystack';
 
-          await submitEnrollment({
-            enrollmentId: sanitizedExpectedId,
-            cohortId: targetCohortId,
-            courseId: targetCourse.id,
-            tierId: tx.tierType || 'paystack',
-            tierName: tx.tierName || 'Paystack Confirmed',
-            tierType: tx.tierType,
-            isWaitlisted: tx.isWaitlisted,
-            accessCodeUsed: tx.codeUsed,
-            name: safeName,
-            email: safeEmail,
-            whatsapp: safePhone,
-            level: tx.level || 'Student',
-            schoolOrStudio: tx.schoolOrStudio || 'Paystack Checkout',
-            projectsReady: tx.projectsReady || '3',
-            paymentPlan: tx.paymentPlan === 'installment' ? 'installment' : 'full',
-            paymentStatus: resolvedSettled ? 'confirmed' : 'deposit_paid',
-            installmentStage: resolvedStage,
-            parentReference: tx.parentReference,
-            balanceRemaining: resolvedBalanceRemaining,
-            paymentReference: tx.reference,
-            amountPaid: tx.amountFormatted,
-            acceptedTerms: true,
-          });
-
-          importedCount += 1;
-          if (!isBalanceStage) {
-            combinedSeatEnrollments.push({
+          try {
+            await submitEnrollment({
+              enrollmentId: sanitizedExpectedId,
               cohortId: targetCohortId,
+              courseId: targetCourse.id,
+              tierId: tx.tierType || 'paystack',
+              tierName: tx.tierName || 'Paystack Confirmed',
               tierType: tx.tierType,
-              codeUsed: tx.codeUsed,
+              isWaitlisted: tx.isWaitlisted,
+              accessCodeUsed: tx.codeUsed,
+              name: safeName,
+              email: safeEmail,
+              whatsapp: safePhone,
+              level: tx.level || 'Student',
+              schoolOrStudio: tx.schoolOrStudio || 'Paystack Checkout',
+              projectsReady: tx.projectsReady || '3',
+              paymentPlan: tx.paymentPlan === 'installment' ? 'installment' : 'full',
+              paymentStatus: resolvedSettled ? 'confirmed' : 'deposit_paid',
+              installmentStage: resolvedStage,
+              parentReference: tx.parentReference,
+              balanceRemaining: resolvedBalanceRemaining,
+              paymentReference: tx.reference,
+              amountPaid: tx.amountFormatted,
+              acceptedTerms: true,
             });
+
+            importedCount += 1;
+            if (!isBalanceStage) {
+              combinedSeatEnrollments.push({
+                cohortId: targetCohortId,
+                tierType: tx.tierType,
+                codeUsed: tx.codeUsed,
+              });
+            }
+          } catch {
+            skippedCount += 1;
           }
         }
 
@@ -1266,13 +1766,24 @@ export function AdminConsolePage() {
           ).length;
           const nextSeatsLeft = Math.max(0, targetCohort.capacity - seatsTaken);
           const nextEbLeft = Math.max(0, (targetCohort.earlyBird?.limit || 0) - ebTaken);
+          const linkedCourse = courses.find((c) => c.id === targetCohort.courseId);
+          const isLiveCohort =
+            linkedCourse?.delivery_mode !== 'self_paced' && linkedCourse?.status !== 'self_paced';
+          const nextStatus =
+            isLiveCohort && nextSeatsLeft === 0 && targetCohort.status === 'open'
+              ? 'full'
+              : isLiveCohort && nextSeatsLeft > 0 && targetCohort.status === 'full'
+                ? 'open'
+                : targetCohort.status;
 
           if (
             targetCohort.seatsLeft !== nextSeatsLeft ||
-            targetCohort.earlyBird?.seatsLeft !== nextEbLeft
+            targetCohort.earlyBird?.seatsLeft !== nextEbLeft ||
+            targetCohort.status !== nextStatus
           ) {
             await updateCohort({
               ...targetCohort,
+              status: nextStatus,
               seatsLeft: nextSeatsLeft,
               earlyBird: {
                 ...targetCohort.earlyBird,
@@ -1282,6 +1793,7 @@ export function AdminConsolePage() {
             if (draftCohort.id === targetCohort.id && !cohortDirty) {
               setDraftCohort((prev) => ({
                 ...prev,
+                status: nextStatus,
                 seatsLeft: nextSeatsLeft,
                 earlyBird: { ...prev.earlyBird, seatsLeft: nextEbLeft },
               }));
@@ -1291,7 +1803,10 @@ export function AdminConsolePage() {
 
         if (transactions.length === 0) {
           if (!isAuto) {
-            setPaystackSyncNotice('No successful Paystack transactions found yet.');
+            setPaystackSyncNotice({
+              kind: 'success',
+              text: 'No successful Paystack transactions found yet.',
+            });
           }
         } else if (importedCount > 0 || settledCount > 0) {
           const parts: string[] = [];
@@ -1303,23 +1818,32 @@ export function AdminConsolePage() {
               `${settledCount} installment deposit${settledCount === 1 ? '' : 's'} marked paid in full`
             );
           }
-          setPaystackSyncNotice(
-            `${isAuto ? 'Auto-reconciled' : 'Synced'} ${parts.join(' & ')} from Paystack.`
-          );
+          setPaystackSyncNotice({
+            kind: skippedCount > 0 ? 'error' : 'success',
+            text: `${isAuto ? 'Auto-reconciled' : 'Synced'} ${parts.join(' & ')} from Paystack${skippedCount > 0 ? ` (${skippedCount} skipped)` : ''}.`,
+          });
+        } else if (skippedCount > 0) {
+          setPaystackSyncNotice({
+            kind: 'error',
+            text: `Checked ${transactions.length} Paystack payments; ${skippedCount} could not be written (check Firestore rules or cohort IDs).`,
+          });
         } else if (!isAuto) {
-          setPaystackSyncNotice(
-            `Checked ${transactions.length} Paystack payment${transactions.length === 1 ? '' : 's'} — seats & codes reconciled.`
-          );
+          setPaystackSyncNotice({
+            kind: 'success',
+            text: `Checked ${transactions.length} Paystack payment${transactions.length === 1 ? '' : 's'} — seats & codes reconciled.`,
+          });
         } else {
-          setPaystackSyncNotice(
-            `Auto-synced ${transactions.length} Paystack payment${transactions.length === 1 ? '' : 's'} ✓`
-          );
+          setPaystackSyncNotice({
+            kind: 'success',
+            text: `Auto-synced ${transactions.length} Paystack payment${transactions.length === 1 ? '' : 's'}.`,
+          });
         }
       } catch (err) {
         if (!isAuto) {
-          setPaystackSyncNotice(
-            err instanceof Error ? err.message : 'Failed to sync Paystack payments.'
-          );
+          setPaystackSyncNotice({
+            kind: 'error',
+            text: formatAdminError(err, 'Failed to sync Paystack payments.'),
+          });
         }
       } finally {
         syncInFlightRef.current = false;
@@ -1332,7 +1856,7 @@ export function AdminConsolePage() {
       adminAccessCodes,
       courses,
       cohorts,
-      featuredCohort.id,
+      featuredCohort,
       featuredCourse,
       draftCohort.id,
       cohortDirty,
@@ -1355,7 +1879,7 @@ export function AdminConsolePage() {
 
   const handleExportEnrollmentsCsv = () => {
     downloadCsv(
-      'foundry-enrollments.csv',
+      courseFilterId === 'all' ? 'foundry-enrollments.csv' : `foundry-enrollments-${courseFilterId}.csv`,
       [
         'ID',
         'Name',
@@ -1376,7 +1900,7 @@ export function AdminConsolePage() {
         'School / Studio',
         'Level',
       ],
-      adminEnrollments.map((item) => [
+      filteredEnrollments.map((item) => [
         item.id,
         item.name,
         item.email,
@@ -1401,7 +1925,7 @@ export function AdminConsolePage() {
 
   const handleExportWaitlistCsv = () => {
     downloadCsv(
-      'foundry-waitlist.csv',
+      courseFilterId === 'all' ? 'foundry-waitlist.csv' : `foundry-waitlist-${courseFilterId}.csv`,
       [
         'ID',
         'Name',
@@ -1414,7 +1938,7 @@ export function AdminConsolePage() {
         'Projects Ready',
         'Biggest Struggle',
       ],
-      adminWaitlists.map((item) => [
+      filteredWaitlists.map((item) => [
         item.id,
         item.name,
         item.email,
@@ -1486,7 +2010,7 @@ export function AdminConsolePage() {
             )}
 
             <a
-              href="#/"
+              href="/"
               className="px-5 py-2.5 text-sm font-medium rounded-full border border-[#353734] text-[#A2A6A0] hover:text-white transition-colors"
             >
               Return to public site
@@ -1512,7 +2036,7 @@ export function AdminConsolePage() {
           <div className="flex items-center gap-2.5 sm:gap-4 text-xs font-mono">
             <span className="hidden md:inline text-[#A2A6A0]">{user.email}</span>
             <a
-              href="#/"
+              href="/"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full border border-[#353734] text-[#DFE2E2] hover:border-[#D4FF3A] hover:text-[#D4FF3A] transition-colors whitespace-nowrap"
@@ -1584,20 +2108,38 @@ export function AdminConsolePage() {
           </div>
 
           <div className="col-span-2 lg:col-span-1 bg-[#242622] border border-[#353734] rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
-            <p className="text-[11px] font-mono text-[#A2A6A0] uppercase tracking-wider mb-1">
-              {draftCohort.name} Left
-            </p>
-            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
-              {draftCohortMetrics.seatsLeft} / {draftCohort.capacity}
-            </p>
-            <p className="text-[11px] font-mono text-[#A2A6A0] mt-1 tabular-nums">
-              Early-bird left: {draftCohortMetrics.earlyBirdSeatsLeft} / {draftCohort.earlyBird.limit}
-            </p>
+            {(() => {
+              const isSelfPaced =
+                draftCohortMetrics.linkedCourse.delivery_mode === 'self_paced' ||
+                draftCohortMetrics.linkedCourse.status === 'self_paced' ||
+                draftCohort.status === 'self-paced';
+              return (
+                <>
+                  <p
+                    className="text-[11px] font-mono text-[#A2A6A0] uppercase tracking-wider mb-1 truncate"
+                    title={`${draftCohortMetrics.linkedCourse.title} · ${draftCohort.name}`}
+                  >
+                    {draftCohortMetrics.linkedCourse.title.split(':')[0]} · {draftCohort.name}{' '}
+                    {isSelfPaced ? 'Enrolled' : 'Left'}
+                  </p>
+                  <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+                    {isSelfPaced
+                      ? `${draftCohortMetrics.enrolledSeats} enrolled`
+                      : `${draftCohortMetrics.seatsLeft} / ${draftCohort.capacity}`}
+                  </p>
+                  <p className="text-[11px] font-mono text-[#A2A6A0] mt-1 tabular-nums">
+                    {isSelfPaced
+                      ? 'Self-paced continuous access'
+                      : `Early-bird left: ${draftCohortMetrics.earlyBirdSeatsLeft} / ${draftCohort.earlyBird.limit}`}
+                  </p>
+                </>
+              );
+            })()}
           </div>
         </div>
 
         {/* Top Sub-Navigation & Seed Control */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[#242622] border border-[#353734] rounded-2xl p-4 sm:p-5 shadow-xl">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[#242622] border border-[#353734] rounded-2xl p-4 sm:p-5">
           <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 p-1.5 bg-[#1C1D1B] border border-[#353734] rounded-xl w-full lg:w-auto">
             {(
               [
@@ -1611,9 +2153,9 @@ export function AdminConsolePage() {
                 key={sub.id}
                 type="button"
                 onClick={() => setAdminSubTab(sub.id)}
-                className={`px-3 sm:px-4 py-2.5 text-xs font-medium rounded-lg transition-all cursor-pointer text-center ${
+                className={`px-3 sm:px-4 py-2.5 text-xs font-medium rounded-lg transition-colors cursor-pointer text-center ${
                   adminSubTab === sub.id
-                    ? 'bg-[#D4FF3A] text-[#222320] font-semibold shadow-md'
+                    ? 'bg-[#D4FF3A] text-[#222320] font-semibold'
                     : 'text-[#A2A6A0] hover:text-white hover:bg-[#292B27]'
                 }`}
               >
@@ -1622,18 +2164,46 @@ export function AdminConsolePage() {
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => void handleSeedSync()}
-            disabled={syncingSeed}
-            className="w-full lg:w-auto px-5 py-2.5 text-xs font-semibold rounded-full border border-[#D4FF3A] text-[#D4FF3A] hover:bg-[#D4FF3A] hover:text-[#222320] transition-colors cursor-pointer text-center whitespace-normal sm:whitespace-nowrap"
-          >
-            {syncingSeed
-              ? 'Syncing...'
-              : isFirestoreSeeded
-                ? 'Reset / Sync Initial Seed to Firestore'
-                : 'Publish Initial Schema to Firestore'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
+            {isFirestoreSeeded && confirmSeedReset ? (
+              <>
+                <button
+                  type="button"
+                  disabled={syncingSeed}
+                  onClick={() => void handleSeedSync()}
+                  className="px-4 py-2 text-xs font-semibold rounded-full bg-[#FF7B7B] text-[#222320] hover:opacity-90 transition-opacity cursor-pointer"
+                >
+                  {syncingSeed ? 'Syncing...' : 'Confirm Overwrite Seed'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmSeedReset(false)}
+                  className="px-3 py-2 text-xs text-[#A2A6A0] hover:text-white cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (isFirestoreSeeded) {
+                    setConfirmSeedReset(true);
+                  } else {
+                    void handleSeedSync();
+                  }
+                }}
+                disabled={syncingSeed}
+                className="w-full lg:w-auto px-5 py-2.5 text-xs font-semibold rounded-full border border-[#D4FF3A] text-[#D4FF3A] hover:bg-[#D4FF3A] hover:text-[#222320] transition-colors cursor-pointer text-center whitespace-normal sm:whitespace-nowrap"
+              >
+                {syncingSeed
+                  ? 'Syncing...'
+                  : isFirestoreSeeded
+                    ? 'Reset / Sync Initial Seed to Firestore'
+                    : 'Publish Initial Schema to Firestore'}
+              </button>
+            )}
+          </div>
         </div>
 
         {/* SUB-TAB 1: SITE SETTINGS */}
@@ -1851,9 +2421,7 @@ export function AdminConsolePage() {
               ))}
             </div>
 
-            {settingsNotice && (
-              <p className="text-xs font-medium text-[#D4FF3A]">{settingsNotice}</p>
-            )}
+            <NoticeBanner notice={settingsNotice} />
 
             <button
               type="submit"
@@ -1871,124 +2439,227 @@ export function AdminConsolePage() {
             onSubmit={handleSaveCourse}
             className="bg-[#292B27] border border-[#353734] rounded-2xl p-5 sm:p-6 md:p-8 space-y-8"
           >
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#353734]">
-              <div className="flex-1 max-w-md">
-                <label className="block text-xs font-mono text-[#D4FF3A] mb-1.5">
-                  Select Course Document (courses/{'{id}'})
-                </label>
-                <select
-                  value={isCreatingNew ? '__new__' : selectedCourseId}
-                  onChange={(e) => {
-                    if (e.target.value === '__new__') return;
-                    const chosen = courses.find((c) => c.id === e.target.value);
-                    setIsCreatingNew(false);
-                    setCourseDirty(false);
-                    setCustomIdTouched(false);
-                    setCustomSlugTouched(false);
-                    setDraftPaidGroupLink('');
-                    setConfirmDeleteId(null);
-                    setSelectedCourseId(e.target.value);
-                    if (chosen) setDraftCourse(chosen);
-                    setCourseNotice('');
-                  }}
-                  className={inputClass}
-                >
-                  {isCreatingNew && (
-                    <option value="__new__">
-                      Draft: {draftCourse.title} ({draftCourse.id}) [unsaved]
-                    </option>
-                  )}
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      #{c.sort_order} · {c.title} [{c.status}]
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5 self-start">
-                {isCreatingNew ? (
-                  <button
-                    type="button"
-                    onClick={() => {
+            <div className="space-y-4 pb-6 border-b border-[#353734]">
+              <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                <div className="flex-1 max-w-md">
+                  <label className="block text-xs font-mono text-[#D4FF3A] mb-1.5">
+                    Select Course Document (courses/{'{id}'})
+                  </label>
+                  <select
+                    value={isCreatingNew ? '__new__' : selectedCourseId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      if (nextId === '__new__' || nextId === selectedCourseId) return;
+                      if (courseDirty) {
+                        setPendingCourseSwitchId(nextId);
+                        return;
+                      }
+                      const chosen = courses.find((c) => c.id === nextId);
                       setIsCreatingNew(false);
                       setCourseDirty(false);
+                      setPendingCourseSwitchId(null);
                       setCustomIdTouched(false);
                       setCustomSlugTouched(false);
                       setDraftPaidGroupLink('');
-                      const fallback = courses[0];
-                      if (fallback) {
-                        setSelectedCourseId(fallback.id);
-                        setDraftCourse(fallback);
-                      }
-                      setCourseNotice('Discarded unsaved course draft.');
+                      setConfirmDeleteId(null);
+                      setSelectedCourseId(nextId);
+                      if (chosen) setDraftCourse(chosen);
+                      setCourseNotice(null);
                     }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium rounded-full border border-[#353734] text-[#A2A6A0] hover:text-white transition-colors cursor-pointer"
+                    className={inputClass}
                   >
-                    <span>Cancel Draft</span>
-                  </button>
-                ) : (
-                  <>
+                    {isCreatingNew && (
+                      <option value="__new__">
+                        Draft: {draftCourse.title} ({draftCourse.id}) [unsaved]
+                      </option>
+                    )}
+                    {courses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        #{c.sort_order} · {c.title} [{c.status}]
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-end">
+                  {!isCreatingNew && draftCourse.slug && (
+                    <a
+                      href={`/courses/${draftCourse.slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-medium rounded-full border border-[#353734] text-[#DFE2E2] hover:border-[#D4FF3A] hover:text-[#D4FF3A] transition-colors"
+                    >
+                      <span>Preview</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+
+                  {isCreatingNew ? (
                     <button
                       type="button"
                       onClick={() => {
-                        const nextOrder =
-                          Math.max(0, ...courses.map((c) => c.sort_order || 0)) + 1;
-                        const created = createBlankCourse(nextOrder);
-                        setIsCreatingNew(true);
-                        setCourseDirty(true);
+                        setIsCreatingNew(false);
+                        setCourseDirty(false);
+                        setPendingCourseSwitchId(null);
+                        setCustomIdTouched(false);
+                        setCustomSlugTouched(false);
+                        setDraftPaidGroupLink('');
+                        const fallback = courses[0];
+                        if (fallback) {
+                          setSelectedCourseId(fallback.id);
+                          setDraftCourse(fallback);
+                        }
+                        setCourseNotice({
+                          kind: 'success',
+                          text: 'Discarded unsaved course draft.',
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium rounded-full border border-[#353734] text-[#A2A6A0] hover:text-white transition-colors cursor-pointer"
+                    >
+                      <span>Cancel Draft</span>
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextOrder =
+                            Math.max(0, ...courses.map((c) => c.sort_order || 0)) + 1;
+                          const created = createBlankCourse(nextOrder);
+                          setIsCreatingNew(true);
+                          setCourseDirty(true);
+                          setPendingCourseSwitchId(null);
+                          setCustomIdTouched(false);
+                          setCustomSlugTouched(false);
+                          setDraftPaidGroupLink('');
+                          setConfirmDeleteId(null);
+                          setSelectedCourseId(created.id);
+                          setDraftCourse(created);
+                          setCourseNotice({
+                            kind: 'success',
+                            text: 'Editing new course draft. Title auto-generates ID, URL slug, and linked cohort.',
+                          });
+                        }}
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-full border border-[#D4FF3A] text-[#D4FF3A] hover:bg-[#D4FF3A] hover:text-[#222320] transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>New Course</span>
+                      </button>
+
+                      {courses.length > 1 &&
+                        (confirmDeleteId === draftCourse.id ? (
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={deletingCourse}
+                              onClick={() => void handleDeleteCourse(draftCourse.id)}
+                              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-full bg-[#FF7B7B] text-[#222320] hover:opacity-90 transition-opacity cursor-pointer"
+                            >
+                              <span>{deletingCourse ? 'Deleting...' : 'Confirm Delete'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="px-3 py-2 text-xs text-[#A2A6A0] hover:text-white cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(draftCourse.id)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium rounded-full border border-[#353734] text-[#FF7B7B] hover:border-[#FF7B7B] transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Delete Course</span>
+                          </button>
+                        ))}
+                    </>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={savingCourse}
+                    className="px-4 py-2.5 text-xs font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] disabled:opacity-60 transition-colors cursor-pointer"
+                  >
+                    {savingCourse ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+              </div>
+
+              {pendingCourseSwitchId && (
+                <div className="rounded-xl border border-[#FF7B7B]/45 bg-[#2A1D1D]/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <span className="text-[#FF9B9B] flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 text-[#FF7B7B]" />
+                    <span>
+                      You have unsaved edits on &ldquo;{draftCourse.title}&rdquo;. Discard them and switch courses?
+                    </span>
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const chosen = courses.find((c) => c.id === pendingCourseSwitchId);
+                        setIsCreatingNew(false);
+                        setCourseDirty(false);
+                        setPendingCourseSwitchId(null);
                         setCustomIdTouched(false);
                         setCustomSlugTouched(false);
                         setDraftPaidGroupLink('');
                         setConfirmDeleteId(null);
-                        setSelectedCourseId(created.id);
-                        setDraftCourse(created);
-                        setCourseNotice(
-                          'Editing new course draft. Title auto-generates ID, URL slug, and linked cohort.'
-                        );
+                        setSelectedCourseId(pendingCourseSwitchId);
+                        if (chosen) setDraftCourse(chosen);
+                        setCourseNotice(null);
                       }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-full border border-[#D4FF3A] text-[#D4FF3A] hover:bg-[#D4FF3A] hover:text-[#222320] transition-colors cursor-pointer"
+                      className="px-3 py-1.5 rounded-full bg-[#FF7B7B] text-[#222320] font-semibold cursor-pointer"
                     >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>New Course</span>
+                      Discard &amp; Switch
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingCourseSwitchId(null)}
+                      className="px-3 py-1.5 rounded-full border border-[#353734] text-[#DFE2E2] hover:text-white cursor-pointer"
+                    >
+                      Keep Editing
+                    </button>
+                  </div>
+                </div>
+              )}
 
-                    {courses.length > 1 &&
-                      (confirmDeleteId === draftCourse.id ? (
-                        <div className="inline-flex items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={deletingCourse}
-                            onClick={() => void handleDeleteCourse(draftCourse.id)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-full bg-[#FF7B7B] text-[#222320] hover:opacity-90 transition-opacity cursor-pointer"
-                          >
-                            <span>{deletingCourse ? 'Deleting...' : 'Confirm Delete'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="px-3 py-2 text-xs text-[#A2A6A0] hover:text-white cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(draftCourse.id)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium rounded-full border border-[#353734] text-[#FF7B7B] hover:border-[#FF7B7B] transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Delete Course</span>
-                        </button>
-                      ))}
-                  </>
-                )}
-              </div>
+              <nav
+                aria-label="Course editor sections"
+                className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-[#1C1D1B] border border-[#353734]"
+              >
+                {(
+                  [
+                    ['course-sec-identity', '1. Identity'],
+                    ['course-sec-pricing', '2. Pricing & Seal'],
+                    ['course-sec-problem', '3. Problem'],
+                    ['course-sec-deliverables', '4. Deliverables'],
+                    ['course-sec-lesson', '5. Free Lesson'],
+                    ['course-sec-curriculum', '6. Curriculum'],
+                    ['course-sec-policies', '7. Policies & Showcase'],
+                  ] as const
+                ).map(([anchorId, label]) => (
+                  <button
+                    key={anchorId}
+                    type="button"
+                    onClick={() =>
+                      document
+                        .getElementById(anchorId)
+                        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    }
+                    className="px-2.5 py-1.5 text-[11px] font-mono rounded-lg text-[#A2A6A0] hover:text-[#D4FF3A] hover:bg-[#292B27] transition-colors cursor-pointer"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </nav>
             </div>
 
             {/* 1. Identity & Status */}
-            <div className="space-y-4">
+            <div id="course-sec-identity" className="space-y-4 scroll-mt-20">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-display text-lg font-semibold text-white">
                   1. Identity, Routing &amp; Dynamic Status
@@ -2164,11 +2835,20 @@ export function AdminConsolePage() {
                   <select
                     value={draftCourse.delivery_mode}
                     onChange={(e) => {
+                      const nextMode = e.target.value as DeliveryMode;
                       setCourseDirty(true);
-                      setDraftCourse({
-                        ...draftCourse,
-                        delivery_mode: e.target.value as DeliveryMode,
-                      });
+                      setDraftCourse((prev) => ({
+                        ...prev,
+                        delivery_mode: nextMode,
+                        status:
+                          nextMode === 'self_paced'
+                            ? 'self_paced'
+                            : prev.status === 'self_paced'
+                              ? 'waitlist'
+                              : prev.status,
+                        cohort_number:
+                          nextMode === 'self_paced' ? null : prev.cohort_number ?? 1,
+                      }));
                     }}
                     className={inputClass}
                   >
@@ -2331,7 +3011,7 @@ export function AdminConsolePage() {
             </div>
 
             {/* 2. Pricing, Checkout Mode & Sealed Group Link */}
-            <div className="space-y-4 pt-6 border-t border-[#353734]">
+            <div id="course-sec-pricing" className="space-y-4 pt-6 border-t border-[#353734] scroll-mt-20">
               <div>
                 <h2 className="font-display text-lg font-semibold text-white">
                   2. Public Pricing, Checkout Mode &amp; Paid Group Seal
@@ -2463,11 +3143,26 @@ export function AdminConsolePage() {
                     <Lock className="w-3.5 h-3.5 text-[#D4FF3A]" />
                     <span>Official Enrolled Course WhatsApp Group Link (Encrypted Seal)</span>
                   </label>
-                  <span className="text-[11px] font-mono text-[#D4FF3A]">
-                    {draftCourse.sealed_group_link
-                      ? 'Sealed link active in Firestore ✓'
-                      : 'Not sealed yet'}
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-[11px] font-mono text-[#D4FF3A]">
+                      {draftCourse.sealed_group_link
+                        ? 'Sealed link active in Firestore ✓'
+                        : 'Not sealed yet'}
+                    </span>
+                    {draftCourse.sealed_group_link && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCourseDirty(true);
+                          setDraftPaidGroupLink('');
+                          setDraftCourse((prev) => ({ ...prev, sealed_group_link: '' }));
+                        }}
+                        className="text-[11px] font-mono text-[#FF7B7B] hover:underline cursor-pointer"
+                      >
+                        Clear Seal
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <input
                   type="url"
@@ -2541,7 +3236,7 @@ export function AdminConsolePage() {
             </div>
 
             {/* 3. Problem Block */}
-            <div className="space-y-4 pt-6 border-t border-[#353734]">
+            <div id="course-sec-problem" className="space-y-4 pt-6 border-t border-[#353734] scroll-mt-20">
               <h2 className="font-display text-lg font-semibold text-white">3. The Problem Block</h2>
               <div>
                 <label className="block text-xs text-[#A2A6A0] mb-1">Problem Heading</label>
@@ -2599,7 +3294,7 @@ export function AdminConsolePage() {
             </div>
 
             {/* 4. Deliverables */}
-            <div className="space-y-4 pt-6 border-t border-[#353734]">
+            <div id="course-sec-deliverables" className="space-y-4 pt-6 border-t border-[#353734] scroll-mt-20">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-lg font-semibold text-white">
                   4. Course Deliverables ({draftCourse.deliverables.length})
@@ -2691,7 +3386,7 @@ export function AdminConsolePage() {
             </div>
 
             {/* 5. Free Lesson Settings */}
-            <div className="space-y-4 pt-6 border-t border-[#353734]">
+            <div id="course-sec-lesson" className="space-y-4 pt-6 border-t border-[#353734] scroll-mt-20">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <h2 className="font-display text-lg font-semibold text-white">
                   5. Attached Free Lesson (/lessons/{draftCourse.free_lesson.slug})
@@ -2972,7 +3667,7 @@ export function AdminConsolePage() {
             </div>
 
             {/* 6. Curriculum Groups */}
-            <div className="space-y-4 pt-6 border-t border-[#353734]">
+            <div id="course-sec-curriculum" className="space-y-4 pt-6 border-t border-[#353734] scroll-mt-20">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-lg font-semibold text-white">
                   6. Curriculum &amp; Build Schedule
@@ -3142,7 +3837,7 @@ export function AdminConsolePage() {
             </div>
 
             {/* 7. Prerequisites, Policies, FAQs & Testimonials */}
-            <div className="space-y-4 pt-6 border-t border-[#353734]">
+            <div id="course-sec-policies" className="space-y-4 pt-6 border-t border-[#353734] scroll-mt-20">
               <h2 className="font-display text-lg font-semibold text-white">
                 7. Prerequisites, Policies, FAQs &amp; Alumni Showcase
               </h2>
@@ -3358,7 +4053,7 @@ export function AdminConsolePage() {
               </div>
             </div>
 
-            {courseNotice && <p className="text-xs font-medium text-[#D4FF3A]">{courseNotice}</p>}
+            <NoticeBanner notice={courseNotice} />
 
             <button
               type="submit"
@@ -3371,33 +4066,63 @@ export function AdminConsolePage() {
         )}
 
         {/* SUB-TAB 3: ACCESS CODES MANAGER */}
-        {adminSubTab === 'codes' && (
+        {adminSubTab === 'codes' && (() => {
+          const normalizedTypedCode = codeText
+            .trim()
+            .toUpperCase()
+            .replace(/[^A-Z0-9_-]/g, '');
+          const matchedExistingCode = adminAccessCodes.find(
+            (c) => c.code === normalizedTypedCode
+          );
+          const codeCourseLocked = isEditingExistingCode || Boolean(matchedExistingCode);
+          const matchedExistingUses = matchedExistingCode
+            ? Math.max(
+                matchedExistingCode.usedCount || 0,
+                liveCodeUseMap.get(matchedExistingCode.code) || 0
+              )
+            : 0;
+
+          return (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
             <form
               onSubmit={handleCreateAccessCode}
               className="lg:col-span-5 bg-[#292B27] border border-[#353734] rounded-2xl p-5 sm:p-6 md:p-8 space-y-5 h-fit"
             >
-              <div className="pb-4 border-b border-[#353734]">
-                <div className="flex items-center gap-2 text-xs font-mono text-[#D4FF3A] mb-1">
-                  <KeyRound className="w-3.5 h-3.5" />
-                  <span>Anti-Fraud Access Codes</span>
+              <div className="pb-4 border-b border-[#353734] flex items-start justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2 text-xs font-mono text-[#D4FF3A] mb-1">
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>Anti-Fraud Access Codes</span>
+                  </div>
+                  <h2 className="font-display text-2xl font-semibold text-white">
+                    {codeCourseLocked ? 'Update Course Code' : 'Generate Course Code'}
+                  </h2>
                 </div>
-                <h2 className="font-display text-2xl font-semibold text-white">
-                  Generate Course Code
-                </h2>
+                {(codeCourseLocked || codeFormDirty) && (
+                  <button
+                    type="button"
+                    onClick={handleResetCodeForm}
+                    className="px-2.5 py-1 text-[11px] font-mono rounded-lg border border-[#353734] text-[#A2A6A0] hover:text-white hover:border-[#D4FF3A] cursor-pointer"
+                  >
+                    New Code
+                  </button>
+                )}
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs text-[#A2A6A0]">Course</label>
+                  <label className="text-xs text-[#A2A6A0]">
+                    Course {codeCourseLocked ? '(locked for existing code)' : ''}
+                  </label>
                   <span className="text-[11px] font-mono text-[#D4FF3A]">
                     Linked: {codeLinkedCohort.name}
                   </span>
                 </div>
                 <select
                   value={codeSelectedCourse.id}
+                  disabled={codeCourseLocked}
                   onChange={(e) => handleSelectCodeCourseOrTier(e.target.value, codeTierType)}
-                  className={inputClass}
+                  className={`${inputClass} ${codeCourseLocked ? 'opacity-70 cursor-not-allowed' : ''}`}
                 >
                   {courses.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -3406,6 +4131,23 @@ export function AdminConsolePage() {
                   ))}
                 </select>
               </div>
+
+              {codeCourseCohorts.length > 1 && (
+                <div>
+                  <label className="block text-xs text-[#A2A6A0] mb-1">Target Cohort</label>
+                  <select
+                    value={codeLinkedCohort.id}
+                    onChange={(e) => setCodeCohortId(e.target.value)}
+                    className={inputClass}
+                  >
+                    {codeCourseCohorts.map((ch) => (
+                      <option key={ch.id} value={ch.id}>
+                        {ch.name} ({ch.status})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs text-[#A2A6A0] mb-1">Code Offer Type</label>
@@ -3436,7 +4178,11 @@ export function AdminConsolePage() {
                   <label className="text-xs text-[#A2A6A0]">Access Code String</label>
                   <button
                     type="button"
-                    onClick={() => setCodeText(buildRandomCode(codeTierType))}
+                    onClick={() => {
+                      setCodeFormDirty(false);
+                      setIsEditingExistingCode(false);
+                      setCodeText(buildRandomCode(codeTierType));
+                    }}
                     className="text-[11px] font-mono text-[#D4FF3A] hover:underline cursor-pointer"
                   >
                     Generate Random
@@ -3446,10 +4192,20 @@ export function AdminConsolePage() {
                   type="text"
                   required
                   value={codeText}
-                  onChange={(e) => setCodeText(e.target.value.toUpperCase())}
+                  onChange={(e) => {
+                    setCodeFormDirty(true);
+                    setIsEditingExistingCode(false);
+                    setCodeText(e.target.value.toUpperCase());
+                  }}
                   placeholder="WL-EB-2027"
                   className={`${inputClass} font-mono uppercase`}
                 />
+                {matchedExistingCode && (
+                  <p className="mt-1 text-[11px] font-mono text-[#D4FF3A]">
+                    Updating existing code ({matchedExistingUses} redemption
+                    {matchedExistingUses === 1 ? '' : 's'} preserved)
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3463,7 +4219,10 @@ export function AdminConsolePage() {
                     type="text"
                     required
                     value={codeAmountNgn}
-                    onChange={(e) => setCodeAmountNgn(e.target.value)}
+                    onChange={(e) => {
+                      setCodeFormDirty(true);
+                      setCodeAmountNgn(e.target.value);
+                    }}
                     placeholder="₦20,000"
                     className={inputClass}
                   />
@@ -3477,7 +4236,10 @@ export function AdminConsolePage() {
                     min={0}
                     max={5000}
                     value={codeMaxUses}
-                    onChange={(e) => setCodeMaxUses(Math.max(0, Number(e.target.value) || 0))}
+                    onChange={(e) => {
+                      setCodeFormDirty(true);
+                      setCodeMaxUses(Math.max(0, Number(e.target.value) || 0));
+                    }}
                     className={`${inputClass} tabular-nums`}
                   />
                 </div>
@@ -3507,28 +4269,35 @@ export function AdminConsolePage() {
                   <input
                     type="url"
                     value={codeFallbackUrl}
-                    onChange={(e) => setCodeFallbackUrl(e.target.value)}
+                    onChange={(e) => {
+                      setCodeFormDirty(true);
+                      setCodeFallbackUrl(e.target.value);
+                    }}
                     placeholder="https://paystack.com/pay/..."
                     className={inputClass}
                   />
                 </div>
               )}
 
-              {codeNotice && <p className="text-xs font-medium text-[#D4FF3A]">{codeNotice}</p>}
+              <NoticeBanner notice={codeNotice} />
 
               <button
                 type="submit"
                 disabled={savingCode}
                 className="w-full py-2.5 px-5 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] disabled:opacity-60 transition-colors cursor-pointer"
               >
-                {savingCode ? 'Saving Code...' : 'Create / Activate Code'}
+                {savingCode
+                  ? 'Saving Code...'
+                  : matchedExistingCode
+                    ? `Update ${matchedExistingCode.code}`
+                    : 'Create / Activate Code'}
               </button>
             </form>
 
             <div className="lg:col-span-7 bg-[#292B27] border border-[#353734] rounded-2xl p-5 sm:p-6 md:p-8 space-y-4">
               <div className="pb-4 border-b border-[#353734] flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-mono text-[#D4FF3A]">
+                  <p className="text-xs font-mono text-[#D4FF3A] tabular-nums">
                     {adminAccessCodes.length} active &amp; archived codes · {totalCodeRedemptions}{' '}
                     redemptions
                   </p>
@@ -3557,34 +4326,37 @@ export function AdminConsolePage() {
                       item.maxUses > 0 ? Math.max(0, item.maxUses - liveUsed) : null;
                     const whatsappMessage =
                       item.tierType === 'early_bird_full'
-                        ? `Early-bird access for ${courseTitle} is now open! Go to ${window.location.origin}/#/courses/${matchedCourse?.slug || item.courseId}, click Reserve Seat, and enter code ${item.code} at checkout (${item.amountLabel}). Once paid, Paystack redirects straight to our official course group.`
-                        : `Installment checkout for ${courseTitle} is ready (${item.amountLabel} deposit now${item.balanceLabel ? ` + ${item.balanceLabel} balance` : ''}). Enter code ${item.code} inside checkout at ${window.location.origin}/#/courses/${matchedCourse?.slug || item.courseId}.`;
+                        ? `Early-bird access for ${courseTitle} is now open! Go to ${window.location.origin}/courses/${matchedCourse?.slug || item.courseId}, click Reserve Seat, and enter code ${item.code} at checkout (${item.amountLabel}). Once paid, Paystack redirects straight to our official course group.`
+                        : `Installment checkout for ${courseTitle} is ready (${item.amountLabel} deposit now${item.balanceLabel ? ` + ${item.balanceLabel} balance` : ''}). Enter code ${item.code} inside checkout at ${window.location.origin}/courses/${matchedCourse?.slug || item.courseId}.`;
 
                     return (
                       <div key={item.id} className="py-4 space-y-2.5">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-sm font-bold text-white tracking-wide">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono">
+                              <span className="text-sm font-bold text-white tracking-wide">
                                 {item.code}
                               </span>
+                              <span className="text-[#353734]">·</span>
                               <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${
+                                className={
                                   capReached
-                                    ? 'border-[#FF7B7B]/50 bg-[#222320] text-[#FF7B7B]'
+                                    ? 'text-[#FF7B7B]'
                                     : item.active
-                                      ? 'border-[#D4FF3A]/50 bg-[#2A2F1E] text-[#D4FF3A]'
-                                      : 'border-[#353734] bg-[#222320] text-[#A2A6A0]'
-                                }`}
+                                      ? 'text-[#D4FF3A]'
+                                      : 'text-[#A2A6A0]'
+                                }
                               >
-                                {capReached ? 'CAP REACHED' : item.active ? 'ACTIVE' : 'PAUSED'}
+                                {capReached ? 'Cap Reached' : item.active ? 'Active' : 'Paused'}
                               </span>
                               {item.isWaitlisted && (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono border border-[#D4FF3A]/35 text-[#D4FF3A]">
-                                  Waitlist Verified
-                                </span>
+                                <>
+                                  <span className="text-[#353734]">·</span>
+                                  <span className="text-[#D4FF3A]">Waitlist Verified</span>
+                                </>
                               )}
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono border border-[#353734] text-[#DFE2E2]">
+                              <span className="text-[#353734]">·</span>
+                              <span className="text-[#DFE2E2]">
                                 {item.paymentPlan === 'installment' ? 'Installment' : 'Full'}
                               </span>
                             </div>
@@ -3617,6 +4389,27 @@ export function AdminConsolePage() {
                               <span>
                                 {copiedCodeId === `wa:${item.id}` ? 'Copied!' : 'WhatsApp Msg'}
                               </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCodeFormDirty(true);
+                                setIsEditingExistingCode(true);
+                                setCodeCourseId(item.courseId);
+                                setCodeCohortId(item.cohortId);
+                                setCodeTierType(item.tierType);
+                                setCodeText(item.code);
+                                setCodeAmountNgn(item.amountLabel);
+                                setCodeMaxUses(item.maxUses);
+                                setCodeFallbackUrl(item.paystackFallbackUrl || '');
+                                setCodeNotice({
+                                  kind: 'success',
+                                  text: `Loaded ${item.code} for editing.`,
+                                });
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg border border-[#353734] text-[#DFE2E2] hover:border-[#D4FF3A] cursor-pointer"
+                            >
+                              Edit
                             </button>
                             <button
                               type="button"
@@ -3680,16 +4473,123 @@ export function AdminConsolePage() {
               )}
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* SUB-TAB 4: COHORTS & REGISTRATIONS */}
         {adminSubTab === 'cohorts' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
-            <div className="lg:col-span-6 bg-[#292B27] border border-[#353734] rounded-2xl p-5 sm:p-6 md:p-8 h-fit">
-              <div className="pb-5 mb-6 border-b border-[#353734] flex flex-wrap items-end justify-between gap-4">
+            <div className="lg:col-span-6 bg-[#292B27] border border-[#353734] rounded-2xl p-5 sm:p-6 md:p-8 h-fit space-y-5">
+              {/* All Cohorts Switcher Strip */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#A2A6A0]">
+                    All Cohorts ({cohorts.length})
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={savingCohort}
+                      onClick={() => void handleCreateNextCohort(draftCohortMetrics.linkedCourse)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono rounded-lg border border-[#D4FF3A]/50 text-[#D4FF3A] hover:bg-[#D4FF3A] hover:text-[#222320] transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>New Cohort</span>
+                    </button>
+                    {cohorts.length > 1 &&
+                      draftCohortMetrics.enrolledSeats === 0 &&
+                      (confirmDeleteCohortId === draftCohort.id ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={deletingCohort}
+                            onClick={() => void handleDeleteEmptyCohort(draftCohort.id)}
+                            className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-[#FF7B7B] text-[#222320] cursor-pointer"
+                          >
+                            {deletingCohort ? '...' : 'Confirm Delete'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteCohortId(null)}
+                            className="px-2 py-1 text-[11px] text-[#A2A6A0] hover:text-white cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteCohortId(draftCohort.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono rounded-lg border border-[#353734] text-[#FF7B7B] hover:border-[#FF7B7B] cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Delete Empty</span>
+                        </button>
+                      ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {cohorts.map((ch) => {
+                    const chCourse = courses.find((c) => c.id === ch.courseId);
+                    const chEnrolled = seatHoldingEnrollments.filter(
+                      (e) => e.cohortId === ch.id
+                    ).length;
+                    const chLeft = Math.max(0, ch.capacity - chEnrolled);
+                    const isActive = ch.id === draftCohort.id;
+                    const chSelfPaced =
+                      ch.status === 'self-paced' ||
+                      chCourse?.delivery_mode === 'self_paced' ||
+                      chCourse?.status === 'self_paced';
+                    return (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCohortId(ch.id);
+                          setDraftCohort(ch);
+                          setCohortDirty(false);
+                          setConfirmDeleteCohortId(null);
+                          setCohortNotice(null);
+                        }}
+                        className={`text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer ${
+                          isActive
+                            ? 'border-[#D4FF3A] bg-[#2A2F1E]/50'
+                            : 'border-[#353734] bg-[#222320] hover:border-[#555852]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-white truncate">
+                            {ch.name}
+                          </span>
+                          <span
+                            className={`text-[10px] font-mono uppercase ${
+                              ch.status === 'open' || ch.status === 'self-paced'
+                                ? 'text-[#D4FF3A]'
+                                : ch.status === 'full'
+                                  ? 'text-[#FF7B7B]'
+                                  : 'text-[#A2A6A0]'
+                            }`}
+                          >
+                            {ch.status}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#A2A6A0] truncate tabular-nums">
+                          {(chCourse?.title || ch.courseId).split(':')[0]} ·{' '}
+                          {chSelfPaced
+                            ? `${chEnrolled} enrolled`
+                            : `${chLeft}/${ch.capacity} left`}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="pb-5 border-b border-[#353734] flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="text-xs font-mono text-[#D4FF3A]">
-                    Cohort Operations · {draftCohortMetrics.linkedCourse.title}
+                    cohorts/{draftCohort.id} · {draftCohortMetrics.linkedCourse.title}
                   </p>
                   <h2 className="font-display text-2xl font-semibold text-white">
                     {draftCohort.name} &amp; Private Links
@@ -3706,7 +4606,8 @@ export function AdminConsolePage() {
                         setSelectedCohortId(chosen.id);
                         setDraftCohort(chosen);
                         setCohortDirty(false);
-                        setCohortNotice('');
+                        setConfirmDeleteCohortId(null);
+                        setCohortNotice(null);
                       }
                     }}
                     className="px-3 py-2 text-xs rounded-xl border border-[#353734] bg-[#222320] text-[#DFE2E2] focus:border-[#D4FF3A] focus:outline-none"
@@ -3760,7 +4661,7 @@ export function AdminConsolePage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-xs font-medium text-[#DFE2E2] mb-1">
                       Start date
@@ -3787,6 +4688,25 @@ export function AdminConsolePage() {
                         setDraftCohort({ ...draftCohort, end: e.target.value });
                       }}
                       className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#DFE2E2] mb-1">
+                      Session count
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={draftCohort.sessionCount}
+                      onChange={(e) => {
+                        setCohortDirty(true);
+                        setDraftCohort({
+                          ...draftCohort,
+                          sessionCount: Math.min(30, Math.max(1, Number(e.target.value) || 4)),
+                        });
+                      }}
+                      className={`${inputClass} tabular-nums`}
                     />
                   </div>
                 </div>
@@ -3905,6 +4825,28 @@ export function AdminConsolePage() {
                       />
                     </div>
                   </div>
+
+                  <div className="pt-2 border-t border-[#353734] grid grid-cols-2 gap-3 text-[11px] font-mono tabular-nums">
+                    <div>
+                      <span className="text-[#A2A6A0]">Synced Deposit: </span>
+                      <span className="text-white">
+                        {draftCohortMetrics.linkedCourse.pricing.ngn_deposit ||
+                          draftCohort.depositPrice ||
+                          '—'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[#A2A6A0]">Auto Balance: </span>
+                      <span className="text-[#D4FF3A]">
+                        {
+                          computeBalanceSplit(
+                            draftCohortMetrics.linkedCourse.pricing.ngn_standard,
+                            draftCohortMetrics.linkedCourse.pricing.ngn_deposit
+                          ).balanceLabel
+                        }
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
                 <div>
@@ -3923,21 +4865,86 @@ export function AdminConsolePage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#DFE2E2] mb-1">
-                    Private WhatsApp / Discord group invite link
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-medium text-[#DFE2E2]">
+                      Private WhatsApp / Discord group invite link
+                    </label>
+                    <span className="text-[11px] font-mono text-[#D4FF3A]">
+                      {draftGroupLink.trim().length >= 8 ? 'Configured ✓' : 'Not set'}
+                    </span>
+                  </div>
                   <input
                     type="url"
                     value={draftGroupLink}
-                    onChange={(e) => setDraftGroupLink(e.target.value)}
+                    onChange={(e) => {
+                      setCohortDirty(true);
+                      setDraftGroupLink(e.target.value);
+                    }}
                     placeholder="https://chat.whatsapp.com/..."
                     className={inputClass}
                   />
                 </div>
 
-                {cohortNotice && (
-                  <p className="text-xs font-medium text-[#D4FF3A]">{cohortNotice}</p>
-                )}
+                <div>
+                  <label className="block text-xs font-medium text-[#DFE2E2] mb-1">
+                    Live Session URL (Zoom / Google Meet — optional)
+                  </label>
+                  <input
+                    type="url"
+                    value={draftLiveSessionLink}
+                    onChange={(e) => {
+                      setCohortDirty(true);
+                      setDraftLiveSessionLink(e.target.value);
+                    }}
+                    placeholder="https://meet.google.com/... or https://zoom.us/..."
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#DFE2E2] mb-1">
+                    Pre-Work Checklist Note (optional — shared with enrolled cohort)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={draftPreWorkNote}
+                    onChange={(e) => {
+                      setCohortDirty(true);
+                      setDraftPreWorkNote(e.target.value);
+                    }}
+                    placeholder="Gather 3-5 clean project visuals, narrative notes, and laptop ready..."
+                    className={inputClass}
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-6 pt-1 text-xs text-[#DFE2E2]">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={draftCohort.featured}
+                      onChange={(e) => {
+                        setCohortDirty(true);
+                        setDraftCohort({ ...draftCohort, featured: e.target.checked });
+                      }}
+                      className="w-4 h-4 accent-[#D4FF3A]"
+                    />
+                    <span>Primary / Featured Cohort</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={draftCohort.isPublic}
+                      onChange={(e) => {
+                        setCohortDirty(true);
+                        setDraftCohort({ ...draftCohort, isPublic: e.target.checked });
+                      }}
+                      className="w-4 h-4 accent-[#D4FF3A]"
+                    />
+                    <span>Publicly visible on site</span>
+                  </label>
+                </div>
+
+                <NoticeBanner notice={cohortNotice} />
 
                 <button
                   type="submit"
@@ -3981,13 +4988,13 @@ export function AdminConsolePage() {
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full border border-[#353734] text-[#DFE2E2] hover:border-white transition-colors cursor-pointer"
                       >
                         <Download className="w-3 h-3 text-[#D4FF3A]" />
-                        <span>CSV</span>
+                        <span>CSV ({filteredEnrollments.length})</span>
                       </button>
                     )}
                   </div>
                 </div>
 
-                {adminEnrollments.length > 0 && (
+                {(adminEnrollments.length > 0 || adminWaitlists.length > 0) && (
                   <div className="flex flex-col sm:flex-row gap-2">
                     <div className="relative flex-1">
                       <Search className="w-3.5 h-3.5 text-[#7A7E78] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -3999,6 +5006,21 @@ export function AdminConsolePage() {
                         className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-[#353734] bg-[#222320] text-[#DFE2E2] placeholder:text-[#7A7E78] focus:border-[#D4FF3A] focus:outline-none"
                       />
                     </div>
+                    {courses.length > 1 && (
+                      <select
+                        aria-label="Filter by course"
+                        value={courseFilterId}
+                        onChange={(e) => setCourseFilterId(e.target.value)}
+                        className="px-2.5 py-1.5 text-xs rounded-lg border border-[#353734] bg-[#222320] text-[#DFE2E2] focus:border-[#D4FF3A] focus:outline-none"
+                      >
+                        <option value="all">All Courses</option>
+                        {courses.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.title.split(':')[0]}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <select
                       aria-label="Filter payment status"
                       value={enrollmentFilter}
@@ -4016,11 +5038,21 @@ export function AdminConsolePage() {
                   </div>
                 )}
 
-                {paystackSyncNotice && (
-                  <p className="rounded-xl border border-[#353734] bg-[#222320] px-3 py-2 text-xs text-[#D4FF3A] break-words">
-                    {paystackSyncNotice}
-                  </p>
-                )}
+                <NoticeBanner notice={paystackSyncNotice} />
+
+                {(courseFilterId !== 'all' ||
+                  enrollmentFilter !== 'all' ||
+                  enrollmentSearch.trim() !== '') &&
+                  adminEnrollments.length > 0 && (
+                    <p className="text-[11px] font-mono text-[#A2A6A0] tabular-nums">
+                      Showing {filteredEnrollments.length} entries ({filteredEnrollmentTotals.seats}{' '}
+                      seat{filteredEnrollmentTotals.seats === 1 ? '' : 's'}) ·{' '}
+                      <span className="text-[#D4FF3A]">
+                        {filteredEnrollmentTotals.collectedLabel}
+                      </span>{' '}
+                      collected
+                    </p>
+                  )}
 
                 {filteredEnrollments.length === 0 ? (
                   <p className="text-xs text-[#A2A6A0]">
@@ -4041,42 +5073,92 @@ export function AdminConsolePage() {
                             : item.paymentPlan === 'installment'
                               ? 'Installment Settled ✓'
                               : 'Confirmed (Full)';
+                      const rowCourse = courses.find((c) => c.id === item.courseId);
+                      const trimmedRef = (item.paymentReference || '').trim();
+                      const isUnverifiedRef =
+                        !trimmedRef ||
+                        (verifiedPaystackRefSet !== null && !verifiedPaystackRefSet.has(trimmedRef));
 
                       return (
                         <div key={item.id} className="py-3 text-xs space-y-1.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <p className="font-medium text-white">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <p className="font-medium text-white tabular-nums">
                                 {item.name} · {item.tierName}
                                 {item.amountPaid ? ` (${item.amountPaid})` : ''}
                               </p>
+                              {courses.length > 1 && rowCourse && (
+                                <span className="text-[10px] font-mono text-[#A2A6A0]">
+                                  · {rowCourse.title.split(':')[0]}
+                                </span>
+                              )}
                               {item.isWaitlisted && (
-                                <span className="px-1.5 py-0.5 rounded bg-[#2A2F1E] border border-[#D4FF3A]/45 text-[10px] font-mono text-[#D4FF3A]">
-                                  Waitlist Verified
+                                <span className="text-[10px] font-mono text-[#D4FF3A]">
+                                  · Waitlist Verified
                                 </span>
                               )}
                               {item.accessCodeUsed && (
-                                <span className="px-1.5 py-0.5 rounded bg-[#222320] border border-[#353734] text-[10px] font-mono text-[#DFE2E2]">
-                                  {item.accessCodeUsed}
+                                <span className="text-[10px] font-mono text-[#DFE2E2]">
+                                  · Code: {item.accessCodeUsed}
+                                </span>
+                              )}
+                              {isUnverifiedRef && (
+                                <span
+                                  className="inline-flex items-center gap-1 text-[10px] font-mono text-[#FF7B7B]"
+                                  title="Payment reference is missing or not matched in live Paystack transactions"
+                                >
+                                  · <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
+                                  <span>Unverified Ref</span>
                                 </span>
                               )}
                             </div>
 
-                            {item.paymentStatus === 'deposit_paid' && item.id && (
-                              <button
-                                type="button"
-                                disabled={settlingEnrollmentId === item.id}
-                                onClick={() => void handleManualSettle(item.id!)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#D4FF3A]/50 text-[10px] font-mono text-[#D4FF3A] hover:bg-[#D4FF3A] hover:text-[#222320] transition-colors cursor-pointer disabled:opacity-50"
-                              >
-                                <CheckCircle2 className="w-3 h-3" />
-                                <span>
-                                  {settlingEnrollmentId === item.id
-                                    ? 'Settling...'
-                                    : 'Mark Settled'}
-                                </span>
-                              </button>
-                            )}
+                            <div className="flex items-center gap-1.5">
+                              {item.paymentStatus === 'deposit_paid' && item.id && (
+                                <button
+                                  type="button"
+                                  disabled={settlingEnrollmentId === item.id}
+                                  onClick={() => void handleManualSettle(item.id!)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#D4FF3A]/50 text-[10px] font-mono text-[#D4FF3A] hover:bg-[#D4FF3A] hover:text-[#222320] transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  <CheckCircle2 className="w-3 h-3" />
+                                  <span>
+                                    {settlingEnrollmentId === item.id
+                                      ? 'Settling...'
+                                      : 'Mark Settled'}
+                                  </span>
+                                </button>
+                              )}
+                              {item.id &&
+                                (confirmDeleteEnrollmentId === item.id ? (
+                                  <div className="inline-flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={deletingEnrollmentId === item.id}
+                                      onClick={() => void handleDeleteEnrollmentRow(item.id!)}
+                                      className="px-2 py-1 rounded bg-[#FF7B7B] text-[#222320] text-[10px] font-semibold cursor-pointer"
+                                    >
+                                      {deletingEnrollmentId === item.id ? '...' : 'Confirm'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteEnrollmentId(null)}
+                                      className="px-1.5 py-1 text-[10px] text-[#A2A6A0] hover:text-white cursor-pointer"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteEnrollmentId(item.id!)}
+                                    aria-label={`Delete enrollment for ${item.name}`}
+                                    className="p-1 rounded border border-[#353734] text-[#A2A6A0] hover:text-[#FF7B7B] hover:border-[#FF7B7B] cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                ))}
+                            </div>
                           </div>
                           <p className="text-[#A2A6A0] break-words">
                             {item.email} · {item.whatsapp} · {stageLabel}
@@ -4102,7 +5184,11 @@ export function AdminConsolePage() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-mono text-[#D4FF3A] mb-1 tabular-nums">
-                      {adminWaitlists.length} on waitlist
+                      {filteredWaitlists.length}
+                      {filteredWaitlists.length !== adminWaitlists.length
+                        ? ` of ${adminWaitlists.length}`
+                        : ''}{' '}
+                      on waitlist
                     </p>
                     <h3 className="font-display text-lg font-semibold text-white">
                       Waitlist Signups
@@ -4116,7 +5202,7 @@ export function AdminConsolePage() {
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full border border-[#353734] text-[#DFE2E2] hover:border-white transition-colors cursor-pointer"
                     >
                       <Download className="w-3 h-3 text-[#D4FF3A]" />
-                      <span>CSV</span>
+                      <span>CSV ({filteredWaitlists.length})</span>
                     </button>
                   )}
                 </div>
@@ -4142,22 +5228,63 @@ export function AdminConsolePage() {
                   </p>
                 ) : (
                   <div className="divide-y divide-[#353734] max-h-64 overflow-y-auto">
-                    {filteredWaitlists.map((item) => (
-                      <div key={item.id} className="py-2.5 text-xs space-y-0.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="font-medium text-white">
-                            {item.name} · {item.level}
+                    {filteredWaitlists.map((item) => {
+                      const rowCourse = courses.find((c) => c.id === item.courseId);
+                      return (
+                        <div key={item.id} className="py-2.5 text-xs space-y-0.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <p className="font-medium text-white">
+                                {item.name} · {item.level}
+                              </p>
+                              {courses.length > 1 && rowCourse && (
+                                <span className="text-[10px] font-mono text-[#A2A6A0]">
+                                  · {rowCourse.title.split(':')[0]}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-mono text-[#D4FF3A] tabular-nums">
+                                {item.projectsReady} projects
+                              </span>
+                              {item.id &&
+                                (confirmDeleteWaitlistId === item.id ? (
+                                  <div className="inline-flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={deletingWaitlistId === item.id}
+                                      onClick={() => void handleDeleteWaitlistRow(item.id!)}
+                                      className="px-2 py-0.5 rounded bg-[#FF7B7B] text-[#222320] text-[10px] font-semibold cursor-pointer"
+                                    >
+                                      {deletingWaitlistId === item.id ? '...' : 'Confirm'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteWaitlistId(null)}
+                                      className="px-1 text-[10px] text-[#A2A6A0] hover:text-white cursor-pointer"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteWaitlistId(item.id!)}
+                                    aria-label={`Delete waitlist entry for ${item.name}`}
+                                    className="p-1 rounded border border-[#353734] text-[#A2A6A0] hover:text-[#FF7B7B] hover:border-[#FF7B7B] cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                ))}
+                            </div>
+                          </div>
+                          <p className="text-[#A2A6A0]">
+                            {item.email} · {item.whatsapp} · {item.schoolOrStudio}
                           </p>
-                          <span className="text-[10px] font-mono text-[#D4FF3A]">
-                            {item.projectsReady} projects
-                          </span>
+                          <p className="text-[#A2A6A0] line-clamp-2">{item.biggestStruggle}</p>
                         </div>
-                        <p className="text-[#A2A6A0]">
-                          {item.email} · {item.whatsapp} · {item.schoolOrStudio}
-                        </p>
-                        <p className="text-[#A2A6A0] line-clamp-2">{item.biggestStruggle}</p>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>

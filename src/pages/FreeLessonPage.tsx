@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Download, Play } from 'lucide-react';
 import { motion } from 'motion/react';
-import { STUDIO_IMAGES } from '../assets/studioAssets';
+import { resolveCourseCoverImage, STUDIO_IMAGES } from '../assets/studioAssets';
 import { SurfaceDitherPattern } from '../components/DitherBackdrop';
 import { DynamicCourseCta } from '../components/DynamicCourseCta';
 import {
@@ -13,7 +13,9 @@ import {
 } from '../components/MotionPrimitives';
 import { useFoundry } from '../context/FoundryContext';
 import { CHECKLIST_ITEMS } from '../data/seedData';
+import { resolveCourseCohort } from '../types/foundry';
 import { downloadAiSlopChecklist } from '../utils/checklistDownload';
+import { isExternalUrl, safeExternalHref } from '../utils/url';
 import type { AppRoute } from '../components/Layout';
 
 interface FreeLessonPageProps {
@@ -48,10 +50,6 @@ const LESSON_CHAPTERS = [
   },
 ];
 
-function isExternalUrl(url?: string): url is string {
-  return Boolean(url && /^https?:\/\//i.test(url.trim()));
-}
-
 function toEmbedUrl(url: string): string | null {
   try {
     const parsed = new URL(url);
@@ -77,8 +75,7 @@ export function FreeLessonPage({
   onWaitlist,
   onEnroll,
 }: FreeLessonPageProps) {
-  const { courses, featuredCourse } = useFoundry();
-  const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  const { courses, cohorts, featuredCourse, loadingCatalog } = useFoundry();
   const [activeChapter, setActiveChapter] = useState(0);
   const [viewMode, setViewMode] = useState<'side-by-side' | 'before' | 'after'>('side-by-side');
   const [copiedPrompt, setCopiedPrompt] = useState(false);
@@ -91,18 +88,55 @@ export function FreeLessonPage({
     [courses]
   );
 
-  const parentCourse = useMemo(() => {
-    if (lessonSlug) {
-      const match = courses.find((c) => c.free_lesson?.slug === lessonSlug);
-      if (match) return match;
+  const matchedCourse = useMemo(
+    () => (lessonSlug ? courses.find((c) => c.free_lesson?.slug === lessonSlug) : undefined),
+    [courses, lessonSlug]
+  );
+
+  const parentCourse = useMemo(
+    () => matchedCourse || publishedLessonCourses[0] || featuredCourse,
+    [matchedCourse, publishedLessonCourses, featuredCourse]
+  );
+  const parentCohort = resolveCourseCohort(parentCourse, cohorts);
+
+  const checklistStorageKey = `foundry_checklist_${parentCourse.free_lesson.slug}_v1`;
+  const [checkedIds, setCheckedIds] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(checklistStorageKey);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
     }
-    return publishedLessonCourses[0] || featuredCourse;
-  }, [courses, lessonSlug, publishedLessonCourses, featuredCourse]);
+  });
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(checklistStorageKey);
+      setCheckedIds(raw ? (JSON.parse(raw) as string[]) : []);
+    } catch {
+      setCheckedIds([]);
+    }
+  }, [checklistStorageKey]);
 
   const toggleItem = (id: string) => {
-    setCheckedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+    setCheckedIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
+      try {
+        window.localStorage.setItem(checklistStorageKey, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+  };
+
+  const resetChecklist = () => {
+    setCheckedIds([]);
+    try {
+      window.localStorage.removeItem(checklistStorageKey);
+    } catch {
+      // Ignore storage quota errors
+    }
   };
 
   const handleCopyPrompt = async (text: string) => {
@@ -131,7 +165,7 @@ export function FreeLessonPage({
         </HeroEntrance>
 
         <DraftStagger className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {publishedLessonCourses.map((course) => (
+          {publishedLessonCourses.map((course, idx) => (
             <DraftStaggerItem key={course.id}>
               <motion.article
                 whileHover={{ y: -3 }}
@@ -140,7 +174,11 @@ export function FreeLessonPage({
               >
                 <div>
                   <img
-                    src={STUDIO_IMAGES.lessonSlopComparison}
+                    src={
+                      course.free_lesson.slug === 'spot-and-fix-ai-slop'
+                        ? STUDIO_IMAGES.lessonSlopComparison
+                        : resolveCourseCoverImage(course.cover_image_url, idx)
+                    }
                     alt={course.free_lesson.title}
                     referrerPolicy="no-referrer"
                     className="w-full aspect-[16/9] object-cover border-b border-[#353734]"
@@ -183,6 +221,39 @@ export function FreeLessonPage({
   }
 
   // PAGE 4B: /lessons/[slug] DETAIL VIEW
+  if (lessonSlug && !matchedCourse && !loadingCatalog) {
+    return (
+      <div className="max-w-[900px] mx-auto px-4 sm:px-6 py-14 sm:py-24">
+        <div className="bg-[#292B27] border border-[#353734] rounded-2xl sm:rounded-3xl p-6 sm:p-10 space-y-5">
+          <p className="text-xs font-mono text-[#D4FF3A]">Lesson Not Found</p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
+            We couldn&apos;t find that free lesson.
+          </h1>
+          <p className="text-sm sm:text-base text-[#A2A6A0] leading-relaxed">
+            The breakdown link may have changed or is no longer published. Browse all available
+            Foundry lessons below.
+          </p>
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => onNavigate('lessons')}
+              className="px-6 py-3 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
+            >
+              Browse Free Lessons →
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('home')}
+              className="px-5 py-3 text-sm font-medium rounded-full border border-[#353734] text-[#DFE2E2] hover:border-white transition-colors cursor-pointer"
+            >
+              Back to Homepage
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const lesson = parentCourse.free_lesson;
   const embedSrc = isExternalUrl(lesson.video_url) ? toEmbedUrl(lesson.video_url) : null;
   const isAiSlopLesson = lesson.slug === 'spot-and-fix-ai-slop';
@@ -219,9 +290,9 @@ export function FreeLessonPage({
         <p className="text-base md:text-lg text-[#A2A6A0] leading-relaxed mb-6">
           {lesson.subtitle}
         </p>
-        {isExternalUrl(lesson.checklist_download_url) ? (
+        {safeExternalHref(lesson.checklist_download_url) ? (
           <a
-            href={lesson.checklist_download_url}
+            href={safeExternalHref(lesson.checklist_download_url)}
             target="_blank"
             rel="noopener noreferrer"
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-all duration-150 hover:-translate-y-0.5 whitespace-normal sm:whitespace-nowrap"
@@ -261,7 +332,11 @@ export function FreeLessonPage({
           ) : (
             <div className="relative">
               <img
-                src={STUDIO_IMAGES.lessonSlopComparison}
+                src={
+                  isAiSlopLesson
+                    ? STUDIO_IMAGES.lessonSlopComparison
+                    : resolveCourseCoverImage(parentCourse.cover_image_url, 0)
+                }
                 alt={lesson.title}
                 referrerPolicy="no-referrer"
                 className="w-full aspect-[16/9] object-cover"
@@ -506,14 +581,25 @@ export function FreeLessonPage({
                   One-page AI slop audit checklist
                 </h2>
               </div>
-              <button
-                type="button"
-                onClick={downloadAiSlopChecklist}
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-medium rounded-full border border-[#353734] bg-[#222320] text-[#DFE2E2] hover:border-[#D4FF3A] cursor-pointer whitespace-nowrap self-start sm:self-center"
-              >
-                <Download className="w-3.5 h-3.5 text-[#D4FF3A]" />
-                Download Checklist ↓
-              </button>
+              <div className="flex flex-wrap items-center gap-3 self-start sm:self-center">
+                {checkedIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={resetChecklist}
+                    className="text-xs font-mono text-[#A2A6A0] hover:text-white underline cursor-pointer"
+                  >
+                    Reset checklist
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={downloadAiSlopChecklist}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-medium rounded-full border border-[#353734] bg-[#222320] text-[#DFE2E2] hover:border-[#D4FF3A] cursor-pointer whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#D4FF3A]" />
+                  Download Checklist ↓
+                </button>
+              </div>
             </div>
 
             <div className="divide-y divide-[#353734]">
@@ -525,6 +611,7 @@ export function FreeLessonPage({
                       type="button"
                       role="checkbox"
                       aria-checked={checked}
+                      aria-label={item.title}
                       onClick={() => toggleItem(item.id)}
                       className={`w-5 h-5 mt-0.5 rounded border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                         checked
@@ -568,6 +655,7 @@ export function FreeLessonPage({
           <div className="relative z-10 w-full lg:w-auto shrink-0">
             <DynamicCourseCta
               course={parentCourse}
+              cohort={parentCohort}
               variant="limeBanner"
               onWaitlist={onWaitlist}
               onEnroll={onEnroll}

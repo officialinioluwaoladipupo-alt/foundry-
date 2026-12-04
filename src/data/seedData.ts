@@ -1,7 +1,6 @@
 import type {
   Cohort,
   CohortPrivate,
-  CommunityPost,
   CourseDocument,
   SiteSettings,
 } from '../types/foundry';
@@ -13,7 +12,7 @@ export const INITIAL_SITE_SETTINGS: SiteSettings = {
   founder_portfolio_url: 'https://ivostudio.com.ng',
   founder_bio_highlight:
     'I design, build, and secure production portfolio systems and studio web applications from custom typography through Firestore security rules.',
-  community_url: 'https://chat.whatsapp.com/foundry-by-ivo-cohort-1',
+  community_url: '',
   featured_course_slug: '14-day-portfolio',
   ecosystem: {
     learn_status: 'Active 2027',
@@ -21,10 +20,10 @@ export const INITIAL_SITE_SETTINGS: SiteSettings = {
     labs_status: 'Coming Later',
   },
   social_links: {
-    instagram: 'https://instagram.com',
-    x: 'https://x.com',
-    linkedin: 'https://linkedin.com',
-    youtube: 'https://youtube.com',
+    instagram: '',
+    x: '',
+    linkedin: '',
+    youtube: '',
   },
 };
 
@@ -345,37 +344,6 @@ export const INITIAL_COHORT_PRIVATE: CohortPrivate = {
   preWorkChecklistNote:
     'Join the group, gather 4–6 project folders locally, and verify your Google + GitHub accounts before Day 1.',
 };
-
-export const INITIAL_COMMUNITY_POSTS: CommunityPost[] = [
-  {
-    id: 'post-welcome-cohort-1',
-    authorId: 'ivo-admin',
-    authorName: 'Inioluwa Oladipupo (IVO)',
-    authorRole: 'Founder & Instructor',
-    category: 'announcement',
-    title: 'Welcome to the Foundry Community',
-    body: 'Share your portfolio drafts, Day 1 to Day 14 deliverables, and AI prompting roadblocks here. Remember our rules: be kind, say clearly when something is AI-generated, and give feedback that explains both what works and what could be better.',
-    usesAi: false,
-    visibility: 'public',
-    replyCount: 0,
-  },
-  {
-    id: 'post-day3-critique-sample',
-    authorId: 'ivo-admin',
-    authorName: 'Inioluwa Oladipupo (IVO)',
-    authorRole: 'Founder & Instructor',
-    category: 'critique',
-    dayNumber: 3,
-    title: 'Example Day 3 Critique: Stripping AI slop pills and restoring grid discipline',
-    body: 'When reviewing student drafts, the fastest tell of unguided AI output is floating status pills above the headline and glossy gradient cards. Switching to unboxed monospace metadata with middle-dot separators immediately restores architectural authority.',
-    projectUrl: 'https://ivostudio.com.ng',
-    usesAi: true,
-    aiDisclosure:
-      'Layout structure drafted with custom instruction files; typography and spacing tuned manually.',
-    visibility: 'public',
-    replyCount: 0,
-  },
-];
 
 export const CHECKLIST_ITEMS = [
   {

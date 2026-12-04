@@ -284,6 +284,15 @@ service cloud.firestore {
       data.updatedAt == request.time;
     }
 
+    function isValidAdmin(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+      data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt']) &&
+      data.uid == userId &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+      (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 80)) &&
+      data.createdAt == request.time;
+    }
+
     // --- Collection Rules ---
 
     match /site_settings/{settingId} {
@@ -347,7 +356,9 @@ service cloud.firestore {
 
     match /admins/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      allow create, update, delete: if isAdmin() && isValidId(userId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(userId) && isValidAdmin(incoming(), userId);
+      allow delete: if isAdmin() && isValidId(userId);
     }
 
     match /users/{userId} {
@@ -381,15 +392,35 @@ service cloud.firestore {
         isValidEnrollment(incoming()) &&
         incoming().createdAt == request.time &&
         exists(/databases/$(database)/documents/courses/$(incoming().courseId)) &&
+        exists(/databases/$(database)/documents/cohorts/$(incoming().cohortId)) &&
         (
           isAdmin() ||
           (
+            enrollmentId.matches('^enr_paystack_[a-zA-Z0-9_\\-]+$') &&
             ('paymentReference' in incoming()) &&
             incoming().paymentReference is string &&
             incoming().paymentReference.size() >= 4 &&
+            ('amountPaid' in incoming()) &&
+            incoming().amountPaid is string &&
+            incoming().amountPaid.size() >= 2 &&
+            get(/databases/$(database)/documents/courses/$(incoming().courseId)).data.published == true &&
+            get(/databases/$(database)/documents/courses/$(incoming().courseId)).data.status in ['early_bird', 'standard', 'self_paced'] &&
+            get(/databases/$(database)/documents/cohorts/$(incoming().cohortId)).data.courseId == incoming().courseId &&
             (
-              get(/databases/$(database)/documents/courses/$(incoming().courseId)).data.status in ['early_bird', 'standard', 'self_paced'] ||
-              get(/databases/$(database)/documents/cohorts/$(incoming().cohortId)).data.status in ['open', 'self-paced']
+              (
+                get(/databases/$(database)/documents/cohorts/$(incoming().cohortId)).data.status in ['open', 'self-paced'] &&
+                (
+                  get(/databases/$(database)/documents/cohorts/$(incoming().cohortId)).data.status == 'self-paced' ||
+                  get(/databases/$(database)/documents/cohorts/$(incoming().cohortId)).data.seatsLeft > 0
+                )
+              ) ||
+              (
+                ('installmentStage' in incoming()) &&
+                incoming().installmentStage == 'balance' &&
+                ('parentReference' in incoming()) &&
+                incoming().parentReference is string &&
+                incoming().parentReference.size() >= 4
+              )
             )
           )
         );

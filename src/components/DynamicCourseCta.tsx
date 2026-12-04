@@ -1,8 +1,10 @@
 import { ArrowUpRight } from 'lucide-react';
-import { getDynamicCtaCopy, type CourseDocument } from '../types/foundry';
+import { getDynamicCtaCopy, type Cohort, type CourseDocument } from '../types/foundry';
+import { isExternalUrl } from '../utils/url';
 
 interface DynamicCourseCtaProps {
   course: CourseDocument;
+  cohort?: Cohort;
   variant?: 'hero' | 'card' | 'inline' | 'limeBanner';
   onWaitlist: (courseId: string) => void;
   onEnroll: (courseId: string) => void;
@@ -10,19 +12,16 @@ interface DynamicCourseCtaProps {
   onOpenLessonsHub: () => void;
 }
 
-function isExternalUrl(url?: string): url is string {
-  return Boolean(url && /^https?:\/\//i.test(url.trim()));
-}
-
 export function DynamicCourseCta({
   course,
+  cohort,
   variant = 'hero',
   onWaitlist,
   onEnroll,
   onOpenLesson,
   onOpenLessonsHub,
 }: DynamicCourseCtaProps) {
-  const cta = getDynamicCtaCopy(course);
+  const cta = getDynamicCtaCopy(course, cohort);
 
   const hasPublishedLesson = Boolean(course.free_lesson?.is_published);
   const secondaryLabel =

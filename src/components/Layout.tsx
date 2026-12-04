@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Menu, Moon, Sun, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useFoundry } from '../context/FoundryContext';
 import { DitherBackdrop } from './DitherBackdrop';
 import { EASE_ARCHITECTURAL } from './MotionPrimitives';
+import { safeExternalHref } from '../utils/url';
 
 export type AppRoute =
   | 'home'
@@ -16,7 +17,8 @@ export type AppRoute =
   | 'waitlist-thank-you'
   | 'onboarding'
   | 'policies'
-  | 'admin';
+  | 'admin'
+  | 'not-found';
 
 export type PolicySection = 'refund' | 'privacy' | 'terms' | 'rules';
 
@@ -27,10 +29,6 @@ interface LayoutProps {
     options?: { courseSlug?: string; lessonSlug?: string; policy?: PolicySection }
   ) => void;
   children: React.ReactNode;
-}
-
-function isExternalUrl(url?: string): url is string {
-  return Boolean(url && /^https?:\/\//i.test(url.trim()));
 }
 
 export function Layout({ route, onNavigate, children }: LayoutProps) {
@@ -182,49 +180,49 @@ export function Layout({ route, onNavigate, children }: LayoutProps) {
               Foundry by IVO — {siteSettings.tagline}
             </p>
             <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-sm text-[#A2A6A0] pt-1">
-              {isExternalUrl(siteSettings.social_links.instagram) && (
+              {safeExternalHref(siteSettings.social_links.instagram) && (
                 <a
-                  href={siteSettings.social_links.instagram}
+                  href={safeExternalHref(siteSettings.social_links.instagram)}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="hover:text-[#D4FF3A] transition-colors"
                 >
                   Instagram
                 </a>
               )}
-              {isExternalUrl(siteSettings.social_links.x) && (
+              {safeExternalHref(siteSettings.social_links.x) && (
                 <>
                   <span className="text-[#353734]" aria-hidden="true">·</span>
                   <a
-                    href={siteSettings.social_links.x}
+                    href={safeExternalHref(siteSettings.social_links.x)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="hover:text-[#D4FF3A] transition-colors"
                   >
                     X
                   </a>
                 </>
               )}
-              {isExternalUrl(siteSettings.social_links.linkedin) && (
+              {safeExternalHref(siteSettings.social_links.linkedin) && (
                 <>
                   <span className="text-[#353734]" aria-hidden="true">·</span>
                   <a
-                    href={siteSettings.social_links.linkedin}
+                    href={safeExternalHref(siteSettings.social_links.linkedin)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="hover:text-[#D4FF3A] transition-colors"
                   >
                     LinkedIn
                   </a>
                 </>
               )}
-              {isExternalUrl(siteSettings.social_links.youtube) && (
+              {safeExternalHref(siteSettings.social_links.youtube) && (
                 <>
                   <span className="text-[#353734]" aria-hidden="true">·</span>
                   <a
-                    href={siteSettings.social_links.youtube}
+                    href={safeExternalHref(siteSettings.social_links.youtube)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="hover:text-[#D4FF3A] transition-colors"
                   >
                     YouTube
@@ -278,17 +276,19 @@ export function Layout({ route, onNavigate, children }: LayoutProps) {
                 >
                   About IVO
                 </button>
-                <a
-                  href={siteSettings.founder_portfolio_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:text-[#D4FF3A] transition-colors"
-                >
-                  ivostudio.com.ng
-                </a>
+                {safeExternalHref(siteSettings.founder_portfolio_url) && (
+                  <a
+                    href={safeExternalHref(siteSettings.founder_portfolio_url)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#D4FF3A] transition-colors"
+                  >
+                    ivostudio.com.ng
+                  </a>
+                )}
                 {isAdmin && (
                   <a
-                    href="#/admin"
+                    href="/admin"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-left hover:text-[#D4FF3A] transition-colors"

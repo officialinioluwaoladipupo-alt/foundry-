@@ -257,47 +257,6 @@ export interface Enrollment {
   createdAt?: unknown;
 }
 
-export interface MemberProgress {
-  userId: string;
-  cohortId: string;
-  onboardingSteps: string[];
-  completedDays: number[];
-  liveSiteUrl?: string;
-  updatedAt?: unknown;
-}
-
-export type PostCategory = 'critique' | 'deliverable' | 'question' | 'announcement';
-
-export interface CommunityPost {
-  id: string;
-  authorId: string;
-  authorName: string;
-  authorRole: string;
-  category: PostCategory;
-  dayNumber?: number;
-  title: string;
-  body: string;
-  projectUrl?: string;
-  usesAi: boolean;
-  aiDisclosure?: string;
-  visibility: 'public' | 'community';
-  replyCount: number;
-  createdAt?: unknown;
-  updatedAt?: unknown;
-}
-
-export interface CommunityReply {
-  id: string;
-  postId: string;
-  authorId: string;
-  authorName: string;
-  whatWorks?: string;
-  whatCouldImprove?: string;
-  body: string;
-  postVisibility: 'public' | 'community';
-  createdAt?: unknown;
-}
-
 export interface DynamicCtaCopy {
   navLabel: string;
   primaryLabel: string;
@@ -311,9 +270,63 @@ export interface DynamicCtaCopy {
   microCopy: string;
 }
 
-export function getDynamicCtaCopy(course: CourseDocument): DynamicCtaCopy {
+export function resolveCourseCohort(
+  course: CourseDocument,
+  cohorts: Cohort[]
+): Cohort | undefined {
+  const matches = cohorts.filter((ch) => ch.courseId === course.id);
+  if (matches.length === 0) return undefined;
+  return (
+    matches.find((ch) => ch.featured) ||
+    (course.cohort_number !== null
+      ? matches.find((ch) => ch.name.toLowerCase().includes(`cohort ${course.cohort_number}`))
+      : undefined) ||
+    matches[0]
+  );
+}
+
+export function getLiveSeatsCopy(course: CourseDocument, cohort?: Cohort): string | null {
+  if (!cohort || course.delivery_mode === 'self_paced' || course.status === 'self_paced') {
+    return null;
+  }
+  if (cohort.status === 'full' || cohort.seatsLeft <= 0) {
+    return 'Cohort full';
+  }
+  if (
+    course.status === 'early_bird' &&
+    cohort.earlyBird?.active &&
+    cohort.earlyBird.seatsLeft > 0
+  ) {
+    return `${cohort.earlyBird.seatsLeft} early-bird spots · ${cohort.seatsLeft} of ${cohort.capacity} seats left`;
+  }
+  if (course.status === 'early_bird' || course.status === 'standard') {
+    return `${cohort.seatsLeft} of ${cohort.capacity} seats left`;
+  }
+  return `${cohort.capacity} seat cap`;
+}
+
+export function getDynamicCtaCopy(course: CourseDocument, cohort?: Cohort): DynamicCtaCopy {
   const cohortNum = course.cohort_number ?? 1;
   const nextNum = course.next_cohort_number ?? cohortNum + 1;
+  const isLiveOpen =
+    course.delivery_mode === 'live_cohort' &&
+    (course.status === 'early_bird' || course.status === 'standard');
+  const isSoldOut = Boolean(
+    isLiveOpen && cohort && (cohort.status === 'full' || cohort.seatsLeft <= 0)
+  );
+
+  if (isSoldOut) {
+    return {
+      navLabel: `Join Cohort ${nextNum} Waitlist`,
+      primaryLabel: `Join Cohort ${nextNum} Waitlist`,
+      primaryActionType: 'closed_waitlist',
+      primaryExternalUrl: course.pricing.waitlist_url,
+      secondaryLabel: 'Watch Free Lesson →',
+      secondaryRoute: 'lesson',
+      secondaryExternalUrl: '',
+      microCopy: `Cohort ${cohortNum} is currently full. Join the Cohort ${nextNum} waitlist for priority notice when the next seats open.`,
+    };
+  }
 
   switch (course.status) {
     case 'waitlist':
@@ -331,10 +344,24 @@ export function getDynamicCtaCopy(course: CourseDocument): DynamicCtaCopy {
     case 'standard': {
       const gumroadUrl = course.pricing.gumroad_url?.trim() || '';
       const hasGumroad = /^https?:\/\//i.test(gumroadUrl);
+      const earlyBirdActive =
+        course.status === 'early_bird' &&
+        Boolean(course.pricing.ngn_early_bird?.trim()) &&
+        (!cohort || (cohort.earlyBird?.active !== false && (cohort.earlyBird?.seatsLeft ?? 1) > 0));
+      const displayPrice = earlyBirdActive
+        ? course.pricing.ngn_early_bird
+        : course.pricing.ngn_standard;
+      const seatsNote =
+        cohort && course.delivery_mode === 'live_cohort'
+          ? `${cohort.seatsLeft} of ${cohort.capacity} seats remaining`
+          : `Capped at ${course.seat_cap} students`;
+      const checkoutHint = course.pricing.show_installments
+        ? '2-part deposit or course codes available at checkout.'
+        : 'Have a waitlist or installment code? Enter it during checkout.';
       return {
         navLabel: `Enroll in Cohort ${cohortNum}`,
-        primaryLabel: `Reserve Cohort ${cohortNum} Seat — ${course.pricing.ngn_standard}`,
-        primaryActionType: course.status === 'early_bird' ? 'enroll_early' : 'enroll_standard',
+        primaryLabel: `Reserve Cohort ${cohortNum} Seat — ${displayPrice}`,
+        primaryActionType: earlyBirdActive ? 'enroll_early' : 'enroll_standard',
         primaryExternalUrl: '',
         secondaryLabel: 'Watch Free Lesson →',
         secondaryRoute: 'lesson',
@@ -345,7 +372,7 @@ export function getDynamicCtaCopy(course: CourseDocument): DynamicCtaCopy {
               internationalUrl: gumroadUrl,
             }
           : {}),
-        microCopy: `Capped at ${course.seat_cap} students. Have a waitlist or installment code? Enter it during checkout.`,
+        microCopy: `${seatsNote}. ${checkoutHint}`,
       };
     }
     case 'self_paced': {
@@ -383,11 +410,18 @@ export function getDynamicCtaCopy(course: CourseDocument): DynamicCtaCopy {
   }
 }
 
-export function getCourseStatusBadge(course: CourseDocument): string {
+export function getCourseStatusBadge(course: CourseDocument, cohort?: Cohort): string {
+  const isLiveOpen =
+    course.delivery_mode === 'live_cohort' &&
+    (course.status === 'early_bird' || course.status === 'standard');
+  if (isLiveOpen && cohort && (cohort.status === 'full' || cohort.seatsLeft <= 0)) {
+    return `COHORT ${course.cohort_number ?? 1} FULL · COHORT ${course.next_cohort_number ?? (course.cohort_number ?? 1) + 1} WAITLIST OPEN`;
+  }
   switch (course.status) {
     case 'waitlist':
       return `WAITLIST OPEN · COHORT ${course.cohort_number ?? 1} (${course.date_range})`;
     case 'early_bird':
+      return `EARLY-BIRD OPEN · COHORT ${course.cohort_number ?? 1} (${course.date_range})`;
     case 'standard':
       return `REGISTRATION OPEN · COHORT ${course.cohort_number ?? 1} (${course.date_range})`;
     case 'self_paced':

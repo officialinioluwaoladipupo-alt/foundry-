@@ -3,6 +3,7 @@ import { SurfaceDitherPattern } from '../components/DitherBackdrop';
 import { HeroEntrance } from '../components/MotionPrimitives';
 import { StudioImage } from '../components/StudioImage';
 import { useFoundry } from '../context/FoundryContext';
+import { safeExternalHref } from '../utils/url';
 import type { AppRoute } from '../components/Layout';
 
 interface AboutPageProps {
@@ -38,17 +39,19 @@ export function AboutPage({ onNavigate }: AboutPageProps) {
               and practice at full speed.
             </p>
             <p className="text-[#DFE2E2]">{siteSettings.founder_bio_highlight}</p>
-            <p className="text-white">
-              See live architectural &amp; web work:{' '}
-              <a
-                href={siteSettings.founder_portfolio_url}
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold underline underline-offset-4 decoration-[#D4FF3A] hover:text-[#D4FF3A]"
-              >
-                ivostudio.com.ng →
-              </a>
-            </p>
+            {safeExternalHref(siteSettings.founder_portfolio_url) && (
+              <p className="text-white">
+                See live architectural &amp; web work:{' '}
+                <a
+                  href={safeExternalHref(siteSettings.founder_portfolio_url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold underline underline-offset-4 decoration-[#D4FF3A] hover:text-[#D4FF3A]"
+                >
+                  ivostudio.com.ng →
+                </a>
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-3.5 pt-5 border-t border-[#353734]">

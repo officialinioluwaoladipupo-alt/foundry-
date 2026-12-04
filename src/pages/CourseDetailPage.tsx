@@ -13,6 +13,8 @@ import {
 } from '../components/MotionPrimitives';
 import { StudioImage } from '../components/StudioImage';
 import { useFoundry } from '../context/FoundryContext';
+import { getLiveSeatsCopy, resolveCourseCohort } from '../types/foundry';
+import { isExternalUrl } from '../utils/url';
 import type { AppRoute, PolicySection } from '../components/Layout';
 
 interface CourseDetailPageProps {
@@ -25,19 +27,16 @@ interface CourseDetailPageProps {
   onEnroll: (courseId: string) => void;
 }
 
-function isExternalUrl(url?: string): url is string {
-  return Boolean(url && /^https?:\/\//i.test(url.trim()));
-}
-
 export function CourseDetailPage({
   courseSlug,
   onNavigate,
   onWaitlist,
   onEnroll,
 }: CourseDetailPageProps) {
-  const { courses, featuredCourse } = useFoundry();
-  const course =
-    courses.find((c) => c.slug === courseSlug || c.id === courseSlug) || featuredCourse;
+  const { courses, cohorts, featuredCourse, loadingCatalog } = useFoundry();
+  const matchedCourse = courses.find((c) => c.slug === courseSlug || c.id === courseSlug);
+  const course = matchedCourse || featuredCourse;
+  const cohort = resolveCourseCohort(course, cohorts);
 
   const [activeGroupIdx, setActiveGroupIdx] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -47,12 +46,54 @@ export function CourseDetailPage({
     setOpenFaq(0);
   }, [course.id]);
 
+  if (!matchedCourse && !loadingCatalog) {
+    return (
+      <div className="max-w-[900px] mx-auto px-4 sm:px-6 py-14 sm:py-24">
+        <div className="bg-[#292B27] border border-[#353734] rounded-2xl sm:rounded-3xl p-6 sm:p-10 space-y-5">
+          <p className="text-xs font-mono text-[#D4FF3A]">Course Not Found</p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
+            We couldn&apos;t find that course track.
+          </h1>
+          <p className="text-sm sm:text-base text-[#A2A6A0] leading-relaxed">
+            The course URL may have changed or is not published yet. Browse all active Foundry
+            tracks below.
+          </p>
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => onNavigate('courses')}
+              className="px-6 py-3 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
+            >
+              Explore All Courses →
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('home')}
+              className="px-5 py-3 text-sm font-medium rounded-full border border-[#353734] text-[#DFE2E2] hover:border-white transition-colors cursor-pointer"
+            >
+              Back to Homepage
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const curriculumGroups = course.curriculum || [];
   const activeGroup = curriculumGroups[activeGroupIdx] || curriculumGroups[0];
 
   const isLiveCohort = course.delivery_mode === 'live_cohort' && course.status !== 'self_paced';
+  const isSoldOut =
+    isLiveCohort &&
+    (course.status === 'early_bird' || course.status === 'standard') &&
+    Boolean(cohort && (cohort.status === 'full' || cohort.seatsLeft <= 0));
+  const seatsCopy = getLiveSeatsCopy(course, cohort);
+  const earlyBirdActive =
+    course.status === 'early_bird' &&
+    Boolean(course.pricing.ngn_early_bird?.trim()) &&
+    (!cohort || (cohort.earlyBird?.active !== false && (cohort.earlyBird?.seatsLeft ?? 1) > 0));
   const kickerText = isLiveCohort
-    ? `COHORT ${course.cohort_number ?? 1} · ${course.date_range} · ${course.duration_label} · ${course.format_label}`
+    ? `COHORT ${course.cohort_number ?? 1} · ${course.date_range} · ${course.duration_label} · ${course.format_label}${seatsCopy ? ` · ${seatsCopy}` : ''}`
     : `SELF-PACED · INSTANT ACCESS · ${course.duration_label}`;
 
   const pricingHeading =
@@ -89,6 +130,7 @@ export function CourseDetailPage({
 
           <DynamicCourseCta
             course={course}
+            cohort={cohort}
             variant="hero"
             onWaitlist={onWaitlist}
             onEnroll={onEnroll}
@@ -291,7 +333,12 @@ export function CourseDetailPage({
       {/* Enrollment & Pricing */}
       {course.pricing.is_announced && (
         <section className="bg-[#292B27] border border-[#353734] rounded-2xl p-5 sm:p-7 md:p-10">
-          <p className="text-xs font-mono text-[#D4FF3A] mb-2">Enrollment &amp; Pricing</p>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <p className="text-xs font-mono text-[#D4FF3A]">Enrollment &amp; Pricing</p>
+            {seatsCopy && (
+              <p className="text-xs font-mono text-[#A2A6A0] tabular-nums">{seatsCopy}</p>
+            )}
+          </div>
           <h2 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-white mb-6 sm:mb-8">
             {pricingHeading}
           </h2>
@@ -301,17 +348,32 @@ export function CourseDetailPage({
               isExternalUrl(course.pricing.gumroad_url) ? 'lg:grid-cols-3' : 'lg:grid-cols-2'
             } gap-5 sm:gap-6 mb-8`}
           >
-            {/* Standard Public Seat Card */}
+            {/* Primary Public Seat Card (Early-Bird or Standard) */}
             <div className="rounded-2xl border border-[#D4FF3A]/55 bg-[#2A2F1E] p-5 sm:p-7 flex flex-col justify-between">
               <div>
                 <p className="text-xs font-mono text-[#D4FF3A] mb-2">
-                  {course.status === 'self_paced' ? 'Self-Paced Edition' : 'Full Cohort Seat'}
+                  {isSoldOut
+                    ? `Cohort ${course.cohort_number ?? 1} Full`
+                    : earlyBirdActive
+                      ? 'Early-Bird Cohort Seat'
+                      : course.status === 'self_paced'
+                        ? 'Self-Paced Edition'
+                        : 'Full Cohort Seat'}
                 </p>
                 <div className="flex flex-wrap items-baseline justify-between gap-2 sm:gap-4 mb-3">
-                  <h3 className="font-display text-xl font-semibold text-white">Standard</h3>
-                  <span className="font-mono text-2xl font-medium tabular-nums text-[#D4FF3A]">
-                    {course.pricing.ngn_standard}
-                  </span>
+                  <h3 className="font-display text-xl font-semibold text-white">
+                    {earlyBirdActive ? 'Early-Bird' : 'Standard'}
+                  </h3>
+                  <div className="text-right">
+                    <span className="font-mono text-2xl font-medium tabular-nums text-[#D4FF3A]">
+                      {earlyBirdActive ? course.pricing.ngn_early_bird : course.pricing.ngn_standard}
+                    </span>
+                    {earlyBirdActive && (
+                      <p className="font-mono text-xs text-[#A2A6A0] line-through tabular-nums">
+                        {course.pricing.ngn_standard} Standard
+                      </p>
+                    )}
+                  </div>
                 </div>
                 <p className="text-sm text-[#DFE2E2]/85 leading-relaxed mb-6">
                   Full curriculum access, {course.format_label}, checklists, custom instructions,
@@ -321,43 +383,53 @@ export function CourseDetailPage({
               <button
                 type="button"
                 onClick={() =>
-                  course.status === 'waitlist' || course.status === 'closed'
+                  course.status === 'waitlist' || course.status === 'closed' || isSoldOut
                     ? onWaitlist(course.id)
                     : onEnroll(course.id)
                 }
                 className="w-full py-2.5 px-4 text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer"
               >
-                {course.status === 'waitlist' || course.status === 'closed'
-                  ? 'Join Waitlist'
-                  : `Reserve Seat — ${course.pricing.ngn_standard}`}
+                {course.status === 'waitlist' || course.status === 'closed' || isSoldOut
+                  ? `Join Cohort ${isSoldOut ? course.next_cohort_number ?? (course.cohort_number ?? 1) + 1 : course.cohort_number ?? 1} Waitlist`
+                  : `Reserve Seat — ${earlyBirdActive ? course.pricing.ngn_early_bird : course.pricing.ngn_standard}`}
               </button>
             </div>
 
-            {/* Waitlist & Installment Code Card (No private pricing exposed) */}
+            {/* Installment & Waitlist Code Card */}
             <div className="rounded-2xl border border-[#353734] bg-[#222320] p-5 sm:p-7 flex flex-col justify-between">
               <div>
-                <p className="text-xs font-mono text-[#D4FF3A] mb-2">Code-Gated Access</p>
+                <p className="text-xs font-mono text-[#D4FF3A] mb-2">
+                  {course.pricing.show_installments && course.status !== 'self_paced'
+                    ? 'Flexible Payment & Codes'
+                    : 'Code-Gated Access'}
+                </p>
                 <h3 className="font-display text-xl font-semibold text-white mb-3">
-                  Waitlist &amp; Installment Codes
+                  {course.pricing.show_installments && course.status !== 'self_paced'
+                    ? '2-Part Installments & Course Codes'
+                    : 'Waitlist & Installment Codes'}
                 </h3>
                 <p className="text-sm text-[#A2A6A0] leading-relaxed mb-6">
-                  {course.status === 'waitlist'
+                  {course.status === 'waitlist' || course.status === 'closed' || isSoldOut
                     ? 'Join the waitlist to receive your private waitlist early-bird or installment code inside the course waitlist WhatsApp group.'
-                    : 'Waitlisted members or approved installment buyers can enter their course code inside checkout to verify waitlist status or unlock split payments.'}
+                    : course.pricing.show_installments && course.pricing.ngn_deposit?.trim()
+                      ? `Split tuition into 2 parts (${course.pricing.ngn_deposit} deposit today, remaining balance before Week 2), or enter a waitlist/installment code inside checkout.`
+                      : 'Waitlisted members or approved installment buyers can enter their course code inside checkout to verify waitlist status or unlock split payments.'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() =>
-                  course.status === 'waitlist' || course.status === 'closed'
+                  course.status === 'waitlist' || course.status === 'closed' || isSoldOut
                     ? onWaitlist(course.id)
                     : onEnroll(course.id)
                 }
                 className="w-full py-2.5 px-4 text-sm font-semibold rounded-full border border-[#D4FF3A] text-[#D4FF3A] hover:bg-[#D4FF3A] hover:text-[#222320] transition-colors cursor-pointer"
               >
-                {course.status === 'waitlist' || course.status === 'closed'
+                {course.status === 'waitlist' || course.status === 'closed' || isSoldOut
                   ? 'Join Waitlist Group'
-                  : 'Enter Course Code & Checkout'}
+                  : course.pricing.show_installments
+                    ? 'Choose Plan or Enter Code'
+                    : 'Enter Course Code & Checkout'}
               </button>
             </div>
 
@@ -513,6 +585,7 @@ export function CourseDetailPage({
             <div className="relative z-10 w-full lg:w-auto">
               <DynamicCourseCta
                 course={course}
+                cohort={cohort}
                 variant="limeBanner"
                 onWaitlist={onWaitlist}
                 onEnroll={onEnroll}

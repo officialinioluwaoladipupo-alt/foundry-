@@ -202,43 +202,17 @@
       },
       "required": ["userId", "cohortId", "onboardingSteps", "completedDays", "updatedAt"]
     },
-    "CommunityPost": {
-      "title": "CommunityPost",
-      "description": "Cohort community discussion, daily deliverable, or critique request.",
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized Foundry by IVO administrator registry record.",
       "type": "object",
       "properties": {
-        "authorId": { "type": "string", "minLength": 5, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "authorRole": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "category": { "type": "string", "enum": ["critique", "deliverable", "question", "announcement"] },
-        "dayNumber": { "type": "number" },
-        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
-        "body": { "type": "string", "minLength": 5, "maxLength": 2000 },
-        "projectUrl": { "type": "string", "maxLength": 240 },
-        "usesAi": { "type": "boolean" },
-        "aiDisclosure": { "type": "string", "maxLength": 240 },
-        "visibility": { "type": "string", "enum": ["public", "community"] },
-        "replyCount": { "type": "number" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["authorId", "authorName", "authorRole", "category", "title", "body", "usesAi", "visibility", "replyCount", "createdAt", "updatedAt"]
-    },
-    "CommunityReply": {
-      "title": "CommunityReply",
-      "description": "Structured peer feedback on a community post (what works and what could be better).",
-      "type": "object",
-      "properties": {
-        "postId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "authorId": { "type": "string", "minLength": 5, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "whatWorks": { "type": "string", "maxLength": 600 },
-        "whatCouldImprove": { "type": "string", "maxLength": 600 },
-        "body": { "type": "string", "minLength": 2, "maxLength": 1000 },
-        "postVisibility": { "type": "string", "enum": ["public", "community"] },
+        "uid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 80 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["postId", "authorId", "authorName", "body", "postVisibility", "createdAt"]
+      "required": ["uid", "email", "createdAt"]
     }
   },
   "firestore": {
@@ -278,13 +252,9 @@
       "schema": { "$ref": "#/entities/MemberProgress" },
       "description": "Onboarding and 14-day deliverable progress keyed as {uid}_{cohortId}."
     },
-    "/communityPosts/{postId}": {
-      "schema": { "$ref": "#/entities/CommunityPost" },
-      "description": "Community portal work-in-progress posts and announcements."
-    },
-    "/communityPosts/{postId}/replies/{replyId}": {
-      "schema": { "$ref": "#/entities/CommunityReply" },
-      "description": "Constructive peer feedback replies on community posts."
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Authorized instructor administrator accounts."
     }
   }
 }
