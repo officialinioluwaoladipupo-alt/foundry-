@@ -11,10 +11,10 @@ import {
   EASE_ARCHITECTURAL,
   HeroEntrance,
 } from '../components/MotionPrimitives';
+import { StudioImage } from '../components/StudioImage';
 import { useFoundry } from '../context/FoundryContext';
 import {
   getCourseStatusBadge,
-  getLiveSeatsCopy,
   resolveCourseCohort,
 } from '../types/foundry';
 import { downloadAiSlopChecklist } from '../utils/checklistDownload';
@@ -27,10 +27,9 @@ interface HomePageProps {
     options?: { courseSlug?: string; lessonSlug?: string }
   ) => void;
   onWaitlist: (courseId: string) => void;
-  onEnroll: (courseId: string) => void;
 }
 
-export function HomePage({ onNavigate, onWaitlist, onEnroll }: HomePageProps) {
+export function HomePage({ onNavigate, onWaitlist }: HomePageProps) {
   const { siteSettings, courses, cohorts } = useFoundry();
 
   const publishedCourses = useMemo(
@@ -160,20 +159,16 @@ export function HomePage({ onNavigate, onWaitlist, onEnroll }: HomePageProps) {
         >
           {publishedCourses.map((course, idx) => {
             const cohort = resolveCourseCohort(course, cohorts);
-            const seatsCopy = getLiveSeatsCopy(course, cohort);
             const imgSrc = resolveCourseCoverImage(course.cover_image_url, idx);
             const isSoldOut =
               course.delivery_mode === 'live_cohort' &&
               (course.status === 'early_bird' || course.status === 'standard') &&
-              Boolean(cohort && (cohort.status === 'full' || cohort.seatsLeft <= 0));
+              Boolean(cohort && cohort.status === 'full');
             const isHighlighted =
               !isSoldOut && (course.status === 'early_bird' || course.status === 'standard');
             const isSingle = publishedCourses.length === 1;
             const earlyBirdActive =
-              course.status === 'early_bird' &&
-              Boolean(course.pricing.ngn_early_bird?.trim()) &&
-              (!cohort ||
-                (cohort.earlyBird?.active !== false && (cohort.earlyBird?.seatsLeft ?? 1) > 0));
+              course.status === 'early_bird' && Boolean(course.pricing.ngn_early_bird?.trim());
             return (
               <DraftStaggerItem key={course.id}>
                 <motion.article
@@ -189,22 +184,13 @@ export function HomePage({ onNavigate, onWaitlist, onEnroll }: HomePageProps) {
                       : 'flex flex-col justify-between h-full'
                   }`}
                 >
-                  <div
-                    className={
-                      isSingle
-                        ? 'lg:col-span-5 overflow-hidden rounded-2xl border border-[#353734] bg-[#222320]'
-                        : 'overflow-hidden rounded-2xl border border-[#353734] bg-[#222320] mb-5'
-                    }
-                  >
-                  <img
-                    src={imgSrc}
-                    alt={course.title}
-                    referrerPolicy="no-referrer"
-                    className={`w-full object-cover ${
-                      isSingle ? 'aspect-[4/3]' : 'aspect-[16/10]'
-                    }`}
-                  />
-                </div>
+                  <div className={isSingle ? 'lg:col-span-5' : 'mb-5'}>
+                    <StudioImage
+                      src={imgSrc}
+                      alt={course.title}
+                      aspectClass={isSingle ? 'aspect-[4/3]' : 'aspect-[16/10]'}
+                    />
+                  </div>
 
                 <div
                   className={
@@ -228,7 +214,6 @@ export function HomePage({ onNavigate, onWaitlist, onEnroll }: HomePageProps) {
 
                     <p className="text-xs font-mono text-[#A2A6A0] mb-4 tabular-nums">
                       {course.duration_label} · {course.format_label} · {course.track}
-                      {seatsCopy ? ` · ${seatsCopy}` : ''}
                     </p>
 
                     {course.pricing.is_announced && (
@@ -259,7 +244,6 @@ export function HomePage({ onNavigate, onWaitlist, onEnroll }: HomePageProps) {
                       cohort={cohort}
                       variant="card"
                       onWaitlist={onWaitlist}
-                      onEnroll={onEnroll}
                       onOpenLesson={(lessonSlug) => onNavigate('lesson', { lessonSlug })}
                       onOpenLessonsHub={() => onNavigate('lessons')}
                     />
@@ -345,15 +329,14 @@ export function HomePage({ onNavigate, onWaitlist, onEnroll }: HomePageProps) {
             </div>
 
             <div className="relative">
-              <img
+              <StudioImage
                 src={
                   publishedLessons[0].free_lesson.slug === 'spot-and-fix-ai-slop'
                     ? STUDIO_IMAGES.lessonSlopComparison
                     : resolveCourseCoverImage(publishedLessons[0].cover_image_url, 0)
                 }
                 alt={publishedLessons[0].free_lesson.title}
-                referrerPolicy="no-referrer"
-                className="w-full min-h-[220px] sm:min-h-0 aspect-[16/9] max-h-[520px] object-cover"
+                aspectClass="min-h-[220px] sm:min-h-0 aspect-[16/9] max-h-[520px] rounded-none border-0"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#222320] via-[#222320]/40 to-transparent flex flex-col items-center justify-end p-4 sm:p-6 md:p-10 text-center">
                 <button

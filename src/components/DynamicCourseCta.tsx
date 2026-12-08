@@ -1,15 +1,18 @@
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, ExternalLink } from 'lucide-react';
 import { getDynamicCtaCopy, type Cohort, type CourseDocument } from '../types/foundry';
-import { isExternalUrl } from '../utils/url';
+import { safeExternalHref } from '../utils/url';
 
 interface DynamicCourseCtaProps {
   course: CourseDocument;
   cohort?: Cohort;
   variant?: 'hero' | 'card' | 'inline' | 'limeBanner';
   onWaitlist: (courseId: string) => void;
-  onEnroll: (courseId: string) => void;
   onOpenLesson: (lessonSlug: string) => void;
   onOpenLessonsHub: () => void;
+  secondaryOverride?: {
+    label: string;
+    onClick: () => void;
+  };
 }
 
 export function DynamicCourseCta({
@@ -17,37 +20,38 @@ export function DynamicCourseCta({
   cohort,
   variant = 'hero',
   onWaitlist,
-  onEnroll,
   onOpenLesson,
   onOpenLessonsHub,
+  secondaryOverride,
 }: DynamicCourseCtaProps) {
   const cta = getDynamicCtaCopy(course, cohort);
 
   const hasPublishedLesson = Boolean(course.free_lesson?.is_published);
-  const secondaryLabel =
-    cta.secondaryRoute === 'lesson' && !hasPublishedLesson
+  const secondaryLabel = secondaryOverride
+    ? secondaryOverride.label
+    : cta.secondaryRoute === 'lesson' && !hasPublishedLesson
       ? 'Browse Free Lessons →'
       : cta.secondaryLabel;
 
-  const handlePrimaryClick = () => {
-    if (cta.primaryActionType === 'waitlist' || cta.primaryActionType === 'closed_waitlist') {
-      onWaitlist(course.id);
-    } else {
-      onEnroll(course.id);
-    }
-  };
+  const isWaitlistAction =
+    cta.primaryActionType === 'waitlist' || cta.primaryActionType === 'closed_waitlist';
+  const selarHref = !isWaitlistAction ? safeExternalHref(cta.primaryExternalUrl) : undefined;
+  const internationalHref = safeExternalHref(cta.internationalUrl);
+  const secondaryHref = secondaryOverride ? undefined : safeExternalHref(cta.secondaryExternalUrl);
 
   const handleSecondaryClick = () => {
+    if (secondaryOverride) {
+      secondaryOverride.onClick();
+      return;
+    }
     if (cta.secondaryRoute === 'lesson') {
       if (hasPublishedLesson) {
         onOpenLesson(course.free_lesson.slug);
       } else {
         onOpenLessonsHub();
       }
-    } else if (cta.secondaryRoute === 'lessons') {
-      onOpenLessonsHub();
     } else {
-      onEnroll(course.id);
+      onOpenLessonsHub();
     }
   };
 
@@ -65,23 +69,51 @@ export function DynamicCourseCta({
         ? 'inline-flex items-center gap-1.5 text-xs font-medium text-[#DFE2E2] hover:text-[#D4FF3A] transition-colors cursor-pointer whitespace-normal sm:whitespace-nowrap'
         : 'w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] text-sm font-medium rounded-full bg-[#292B27] border border-[#353734] text-[#DFE2E2] hover:border-[#D4FF3A] hover:text-white transition-colors cursor-pointer text-center whitespace-normal sm:whitespace-nowrap';
 
+  const cohortNum = course.cohort_number ?? 1;
+  const fallbackWaitlistLabel =
+    cta.primaryActionType === 'self_paced'
+      ? 'Join Release Waitlist'
+      : `Join Cohort ${cohortNum} Waitlist`;
+
   return (
     <div className={variant === 'card' ? 'w-full sm:w-auto space-y-3' : 'space-y-3.5'}>
       <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-3.5">
-        <button type="button" onClick={handlePrimaryClick} className={primaryClass}>
-          <span>{cta.primaryLabel}</span>
-          {variant === 'hero' && (
-            <span className="w-8 h-8 rounded-full bg-[#222320] text-white flex items-center justify-center shrink-0">
-              <ArrowUpRight className="w-4 h-4" />
-            </span>
-          )}
-        </button>
+        {selarHref ? (
+          <a
+            href={selarHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={primaryClass}
+          >
+            <span>{cta.primaryLabel}</span>
+            {variant === 'hero' ? (
+              <span className="w-8 h-8 rounded-full bg-[#222320] text-white flex items-center justify-center shrink-0">
+                <ArrowUpRight className="w-4 h-4" />
+              </span>
+            ) : (
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+            )}
+          </a>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onWaitlist(course.id)}
+            className={primaryClass}
+          >
+            <span>{isWaitlistAction ? cta.primaryLabel : fallbackWaitlistLabel}</span>
+            {variant === 'hero' && (
+              <span className="w-8 h-8 rounded-full bg-[#222320] text-white flex items-center justify-center shrink-0">
+                <ArrowUpRight className="w-4 h-4" />
+              </span>
+            )}
+          </button>
+        )}
 
         {variant !== 'card' && (
           <>
-            {isExternalUrl(cta.secondaryExternalUrl) ? (
+            {secondaryHref ? (
               <a
-                href={cta.secondaryExternalUrl}
+                href={secondaryHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={secondaryClass}
@@ -103,36 +135,26 @@ export function DynamicCourseCta({
             variant === 'limeBanner' ? 'text-[#222320]/80' : 'text-[#A2A6A0]'
           }`}
         >
-          <span>{cta.microCopy}</span>
-          {cta.internationalLabel && (
+          <span>
+            {!isWaitlistAction && !selarHref
+              ? 'Selar checkout opens soon. Join the waitlist for priority link access.'
+              : cta.microCopy}
+          </span>
+          {cta.internationalLabel && internationalHref && (
             <>
               <span aria-hidden="true">·</span>
-              {isExternalUrl(cta.internationalUrl) ? (
-                <a
-                  href={cta.internationalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={
-                    variant === 'limeBanner'
-                      ? 'underline font-semibold text-[#222320]'
-                      : 'underline text-[#D4FF3A]'
-                  }
-                >
-                  {cta.internationalLabel}
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onEnroll(course.id)}
-                  className={
-                    variant === 'limeBanner'
-                      ? 'underline font-semibold text-[#222320] cursor-pointer'
-                      : 'underline text-[#D4FF3A] cursor-pointer'
-                  }
-                >
-                  {cta.internationalLabel}
-                </button>
-              )}
+              <a
+                href={internationalHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={
+                  variant === 'limeBanner'
+                    ? 'underline font-semibold text-[#222320]'
+                    : 'underline text-[#D4FF3A]'
+                }
+              >
+                {cta.internationalLabel}
+              </a>
             </>
           )}
         </div>

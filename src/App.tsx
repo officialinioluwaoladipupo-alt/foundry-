@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
-import { EnrollmentModal, WaitlistModal } from './components/ActionModals';
+import { WaitlistModal } from './components/ActionModals';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout, type AppRoute, type PolicySection } from './components/Layout';
 import { PageTransition } from './components/MotionPrimitives';
@@ -14,7 +14,7 @@ import { FreeLessonPage } from './pages/FreeLessonPage';
 import { HomePage } from './pages/HomePage';
 import { PoliciesPage } from './pages/PoliciesPage';
 import { NotFoundPage, OnboardingPage, WaitlistThankYouPage } from './pages/StatusPages';
-import { resolveCourseCohort } from './types/foundry';
+import { extractTallyFormId, openTallyWaitlistPopup } from './utils/tally';
 
 const VALID_POLICIES: PolicySection[] = ['refund', 'privacy', 'terms', 'rules'];
 
@@ -79,7 +79,7 @@ function parseRouteFromPath(
 }
 
 function FoundryShell() {
-  const { siteSettings, courses, cohorts, featuredCourse, featuredCohort } = useFoundry();
+  const { siteSettings, courses, featuredCourse } = useFoundry();
   const [route, setRoute] = useState<AppRoute>('home');
   const [selectedCourseSlug, setSelectedCourseSlug] = useState<string>(featuredCourse.slug);
   const [selectedLessonSlug, setSelectedLessonSlug] = useState<string>(
@@ -87,7 +87,6 @@ function FoundryShell() {
   );
   const [policySection, setPolicySection] = useState<PolicySection>('refund');
   const [waitlistCourseId, setWaitlistCourseId] = useState<string | null>(null);
-  const [enrollCourseId, setEnrollCourseId] = useState<string | null>(null);
 
   const syncFromLocation = useCallback(() => {
     const defaultLessonSlug = featuredCourse.free_lesson.slug || 'spot-and-fix-ai-slop';
@@ -217,7 +216,7 @@ function FoundryShell() {
       title = 'Waitlist Confirmed | Foundry by IVO';
       canonicalPath = '/waitlist-thank-you';
     } else if (route === 'onboarding') {
-      title = 'Enrollment Verification | Foundry by IVO';
+      title = 'Course Onboarding | Foundry by IVO';
       canonicalPath = '/onboarding';
     } else if (route === 'policies') {
       title = 'Policies | Foundry by IVO';
@@ -263,41 +262,51 @@ function FoundryShell() {
     ? courses.find((c) => c.id === waitlistCourseId) || featuredCourse
     : null;
 
-  const enrollCourse = enrollCourseId
-    ? courses.find((c) => c.id === enrollCourseId) || featuredCourse
-    : null;
-
-  const enrollCohort = enrollCourse
-    ? resolveCourseCohort(enrollCourse, cohorts) || featuredCohort
-    : null;
-
   const routeKey = `${route}:${route === 'course' ? selectedCourseSlug : ''}:${route === 'lesson' ? selectedLessonSlug : ''}:${route === 'policies' ? policySection : ''}`;
+
+  const handleOpenWaitlist = (courseId: string) => {
+    const targetCourse = courses.find((c) => c.id === courseId) || featuredCourse;
+    const tallyFormId = extractTallyFormId(targetCourse.pricing.waitlist_url);
+
+    if (tallyFormId) {
+      void openTallyWaitlistPopup({
+        formId: tallyFormId,
+        course: targetCourse,
+        onSubmitted: () => {
+          navigate('waitlist-thank-you', { courseSlug: targetCourse.slug });
+        },
+        onUnavailable: () => {
+          setWaitlistCourseId(targetCourse.id);
+        },
+      });
+      return;
+    }
+
+    setWaitlistCourseId(targetCourse.id);
+  };
 
   return (
     <>
       <Layout route={route} onNavigate={navigate}>
         <AnimatePresence mode="wait">
-          <PageTransition routeKey={routeKey}>
+          <PageTransition key={routeKey} routeKey={routeKey}>
             {route === 'home' && (
               <HomePage
                 onNavigate={navigate}
-                onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
-                onEnroll={(courseId) => setEnrollCourseId(courseId)}
+                onWaitlist={handleOpenWaitlist}
               />
             )}
             {route === 'courses' && (
               <CoursesPage
                 onNavigate={navigate}
-                onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
-                onEnroll={(courseId) => setEnrollCourseId(courseId)}
+                onWaitlist={handleOpenWaitlist}
               />
             )}
             {route === 'course' && (
               <CourseDetailPage
                 courseSlug={selectedCourseSlug}
                 onNavigate={navigate}
-                onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
-                onEnroll={(courseId) => setEnrollCourseId(courseId)}
+                onWaitlist={handleOpenWaitlist}
               />
             )}
             {(route === 'lessons' || route === 'lesson') && (
@@ -305,8 +314,7 @@ function FoundryShell() {
                 mode={route === 'lessons' ? 'index' : 'detail'}
                 lessonSlug={selectedLessonSlug}
                 onNavigate={navigate}
-                onWaitlist={(courseId) => setWaitlistCourseId(courseId)}
-                onEnroll={(courseId) => setEnrollCourseId(courseId)}
+                onWaitlist={handleOpenWaitlist}
               />
             )}
             {route === 'about' && <AboutPage onNavigate={navigate} />}
@@ -338,28 +346,6 @@ function FoundryShell() {
               const courseSlug = waitlistCourse.slug;
               setWaitlistCourseId(null);
               navigate('waitlist-thank-you', { courseSlug });
-            }}
-          />
-        )}
-
-        {enrollCourse && enrollCohort && (
-          <EnrollmentModal
-            key="enrollment-modal"
-            course={enrollCourse}
-            cohort={enrollCohort}
-            onClose={() => setEnrollCourseId(null)}
-            onSuccess={() => {
-              const courseSlug = enrollCourse.slug;
-              setEnrollCourseId(null);
-              navigate('onboarding', { courseSlug });
-            }}
-            onOpenPolicy={(policy) => {
-              setEnrollCourseId(null);
-              navigate('policies', { policy });
-            }}
-            onSwitchToWaitlist={(courseId) => {
-              setEnrollCourseId(null);
-              setWaitlistCourseId(courseId);
             }}
           />
         )}

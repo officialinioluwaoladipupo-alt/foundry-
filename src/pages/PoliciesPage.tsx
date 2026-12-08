@@ -57,20 +57,16 @@ export function PoliciesPage({ activeSection, onSelectSection }: PoliciesPagePro
               </li>
               <li>
                 <strong className="text-white">Emergencies:</strong> if you can&apos;t continue
-                after the cohort starts, you can transfer your seat to a later cohort once, if one
-                is available.
+                after the cohort starts, you can defer your registration to a later cohort once, if
+                one is available.
               </li>
               <li>
                 <strong className="text-white">If I cancel or reschedule:</strong> if I cancel the
-                cohort or move it to dates you can&apos;t make, you get a full refund or a seat in
-                the new cohort, whichever you prefer.
+                cohort or move it to dates you can&apos;t make, you get a full refund or priority
+                access in the new cohort, whichever you prefer.
               </li>
               <li>
-                <strong className="text-white">Installments:</strong> the same rules apply to your
-                deposit. If you&apos;re refunded, the balance is no longer due.
-              </li>
-              <li>
-                <strong className="text-white">Early-bird seats:</strong> if you&apos;re refunded,
+                <strong className="text-white">Early-bird access:</strong> if you&apos;re refunded,
                 the testimonial and showcase commitment ends too.
               </li>
               <li>
@@ -79,7 +75,7 @@ export function PoliciesPage({ activeSection, onSelectSection }: PoliciesPagePro
                   inioluwa@ivostudio.com.ng
                 </a>{' '}
                 with your name and the email you paid with. Approved refunds go back to your original
-                payment method within 7 working days (subject to Paystack processing timelines).
+                payment method within 7 working days (subject to Selar and card processor timelines).
               </li>
             </ul>
           </section>
@@ -108,8 +104,9 @@ export function PoliciesPage({ activeSection, onSelectSection }: PoliciesPagePro
                   biggest struggle, and how many projects you have ready.
                 </li>
                 <li>
-                  <strong className="text-white">Payments:</strong> Paystack handles your payment.
-                  We receive the payment reference and status, never your full card details.
+                  <strong className="text-white">Payments:</strong> Selar (and Gumroad for
+                  international USD purchases) handles your checkout and payment. We receive your
+                  order confirmation details from Selar, never your full card details.
                 </li>
                 <li>
                   <strong className="text-white">Cohort activity:</strong> messages in the community
@@ -125,14 +122,15 @@ export function PoliciesPage({ activeSection, onSelectSection }: PoliciesPagePro
                   To send updates about the course by email and WhatsApp, which you agreed to when
                   you signed up
                 </li>
-                <li>To confirm payments and manage seats</li>
+                <li>To confirm course access and deliver cohort materials</li>
                 <li>To improve the course</li>
               </ul>
             </div>
             <p>
               <strong className="text-white">Who handles it for us:</strong> Tally (forms), Google
-              (Sheets and Firebase), Paystack (payments), and WhatsApp or Discord (community). Some
-              of these may store data outside Nigeria. We don&apos;t sell your data.
+              (Sheets and Firebase), Selar and Gumroad (checkout &amp; payments), and WhatsApp or
+              Discord (community). Some of these may store data outside Nigeria. We don&apos;t sell
+              your data.
             </p>
             <p>
               <strong className="text-white">Recordings:</strong> live sessions are recorded and
@@ -140,8 +138,8 @@ export function PoliciesPage({ activeSection, onSelectSection }: PoliciesPagePro
               testimonial publicly if you say yes.
             </p>
             <p>
-              <strong className="text-white">How long we keep it:</strong> enrollment records are
-              kept for 2 years and waitlist data is kept until you ask us to remove it.
+              <strong className="text-white">How long we keep it:</strong> order and cohort records
+              are kept for 2 years and waitlist data is kept until you ask us to remove it.
             </p>
             <p>
               <strong className="text-white">Your choices:</strong> you can ask to see, correct or
@@ -166,8 +164,8 @@ export function PoliciesPage({ activeSection, onSelectSection }: PoliciesPagePro
             <h2 className="font-display text-2xl font-semibold text-white">Terms of Enrollment</h2>
             <ul className="space-y-3 list-disc pl-5">
               <li>
-                <strong className="text-white">Your seat is personal.</strong> Don&apos;t share your
-                access, the recordings or the course materials.
+                <strong className="text-white">Your enrollment is personal.</strong> Don&apos;t share
+                your access, the recordings or the course materials.
               </li>
               <li>
                 <strong className="text-white">Your work is yours.</strong> You own your projects

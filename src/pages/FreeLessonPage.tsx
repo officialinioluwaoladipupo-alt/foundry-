@@ -11,6 +11,7 @@ import {
   EASE_ARCHITECTURAL,
   HeroEntrance,
 } from '../components/MotionPrimitives';
+import { StudioImage } from '../components/StudioImage';
 import { useFoundry } from '../context/FoundryContext';
 import { CHECKLIST_ITEMS } from '../data/seedData';
 import { getCourseStatusBadge, resolveCourseCohort } from '../types/foundry';
@@ -26,7 +27,6 @@ interface FreeLessonPageProps {
     options?: { courseSlug?: string; lessonSlug?: string }
   ) => void;
   onWaitlist: (courseId: string) => void;
-  onEnroll: (courseId: string) => void;
 }
 
 const LESSON_CHAPTERS = [
@@ -73,7 +73,6 @@ export function FreeLessonPage({
   lessonSlug,
   onNavigate,
   onWaitlist,
-  onEnroll,
 }: FreeLessonPageProps) {
   const { courses, cohorts, featuredCourse, loadingCatalog } = useFoundry();
   const [activeChapter, setActiveChapter] = useState(0);
@@ -173,15 +172,14 @@ export function FreeLessonPage({
                 className="bg-[#292B27] border border-[#353734] hover:border-[#D4FF3A]/45 transition-colors rounded-2xl sm:rounded-3xl overflow-hidden flex flex-col justify-between h-full"
               >
                 <div>
-                  <img
+                  <StudioImage
                     src={
                       course.free_lesson.slug === 'spot-and-fix-ai-slop'
                         ? STUDIO_IMAGES.lessonSlopComparison
                         : resolveCourseCoverImage(course.cover_image_url, idx)
                     }
                     alt={course.free_lesson.title}
-                    referrerPolicy="no-referrer"
-                    className="w-full aspect-[16/9] object-cover border-b border-[#353734]"
+                    aspectClass="aspect-[16/9] rounded-none border-0 border-b border-[#353734]"
                   />
                   <div className="p-5 sm:p-7">
                     <p className="text-xs font-mono text-[#D4FF3A] mb-2">
@@ -331,15 +329,14 @@ export function FreeLessonPage({
             </div>
           ) : (
             <div className="relative">
-              <img
+              <StudioImage
                 src={
                   isAiSlopLesson
                     ? STUDIO_IMAGES.lessonSlopComparison
                     : resolveCourseCoverImage(parentCourse.cover_image_url, 0)
                 }
                 alt={lesson.title}
-                referrerPolicy="no-referrer"
-                className="w-full aspect-[16/9] object-cover"
+                aspectClass="aspect-[16/9] rounded-none border-0"
               />
               <div className="bg-gradient-to-t from-[#222320] via-[#222320]/85 to-transparent p-4 sm:p-6 md:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
@@ -658,17 +655,20 @@ export function FreeLessonPage({
               cohort={parentCohort}
               variant="limeBanner"
               onWaitlist={onWaitlist}
-              onEnroll={onEnroll}
               onOpenLesson={(slug) => onNavigate('lesson', { lessonSlug: slug })}
               onOpenLessonsHub={() => onNavigate('lessons')}
+              secondaryOverride={
+                parentCourse.has_detail_page
+                  ? {
+                      label: 'View Full Syllabus →',
+                      onClick: () => onNavigate('course', { courseSlug: parentCourse.slug }),
+                    }
+                  : {
+                      label: 'Explore All Courses →',
+                      onClick: () => onNavigate('courses'),
+                    }
+              }
             />
-            <button
-              type="button"
-              onClick={() => onNavigate('course', { courseSlug: parentCourse.slug })}
-              className="mt-3 text-xs font-semibold text-[#222320] underline underline-offset-4 cursor-pointer"
-            >
-              View Full Syllabus →
-            </button>
           </div>
         </section>
       </DraftReveal>

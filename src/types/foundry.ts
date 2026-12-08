@@ -63,44 +63,13 @@ export interface CourseFreeLesson {
   checklist_download_url?: string;
 }
 
-export type AccessCodeTierType =
-  | 'early_bird_full'
-  | 'standard_installment'
-  | 'early_bird_installment';
-
-export interface AccessCodeDocument {
-  id: string;
-  code: string;
-  courseId: string;
-  cohortId: string;
-  tierType: AccessCodeTierType;
-  isWaitlisted: boolean;
-  paymentPlan: 'full' | 'installment';
-  amountLabel: string;
-  balanceLabel?: string;
-  balanceKobo?: number;
-  amountKobo: number;
-  maxUses: number;
-  usedCount: number;
-  active: boolean;
-  paystackFallbackUrl?: string;
-  createdAt?: unknown;
-  updatedAt?: unknown;
-}
-
 export interface CoursePricing {
   is_announced: boolean;
   ngn_early_bird: string;
   ngn_standard: string;
-  ngn_deposit: string;
-  ngn_balance: string;
   usd_standard: string;
-  show_installments: boolean;
-  prefer_static_links?: boolean;
   waitlist_url: string;
-  paystack_early_url: string;
-  paystack_standard_url: string;
-  paystack_deposit_url: string;
+  selar_url: string;
   gumroad_url: string;
 }
 
@@ -128,7 +97,6 @@ export interface CourseDocument {
   has_detail_page: boolean;
   published: boolean;
   cover_image_url?: string;
-  sealed_group_link?: string;
 
   // Dynamic State & Cohort Metadata
   status: CourseStatus;
@@ -155,7 +123,7 @@ export interface CourseDocument {
   // Dynamic Free Lesson (Per Course)
   free_lesson: CourseFreeLesson;
 
-  // Dynamic Pricing & Payment Links
+  // Dynamic Pricing & Selar Checkout Links
   pricing: CoursePricing;
 
   // Dynamic Prerequisites, Policies, FAQs & Testimonials
@@ -167,7 +135,7 @@ export interface CourseDocument {
   updatedAt?: unknown;
 }
 
-// Keep Cohort & CohortPrivate for member workspace & seat tracking compatibility
+// Cohort & CohortPrivate for schedule, capacity, and private session links
 export interface Cohort {
   id: string;
   courseId: string;
@@ -225,45 +193,13 @@ export interface WaitlistEntry {
   createdAt?: unknown;
 }
 
-export interface Enrollment {
-  id?: string;
-  userId: string;
-  cohortId: string;
-  courseId: string;
-  tierId: string;
-  tierName: string;
-  tierType?:
-    | 'standard_full'
-    | 'early_bird_full'
-    | 'standard_installment'
-    | 'early_bird_installment'
-    | 'paystack';
-  isWaitlisted?: boolean;
-  accessCodeUsed?: string;
-  name: string;
-  email: string;
-  whatsapp: string;
-  level: string;
-  schoolOrStudio: string;
-  projectsReady: string;
-  paymentPlan: 'full' | 'installment';
-  paymentStatus: 'confirmed' | 'deposit_paid';
-  installmentStage?: 'full' | 'deposit' | 'balance';
-  parentReference?: string;
-  balanceRemaining?: string;
-  paymentReference?: string;
-  amountPaid?: string;
-  acceptedTerms: boolean;
-  createdAt?: unknown;
-}
-
 export interface DynamicCtaCopy {
   navLabel: string;
   primaryLabel: string;
   primaryActionType: 'waitlist' | 'enroll_early' | 'enroll_standard' | 'self_paced' | 'closed_waitlist';
   primaryExternalUrl: string;
   secondaryLabel: string;
-  secondaryRoute: 'lesson' | 'lessons' | 'paystack_standard' | 'paystack_deposit';
+  secondaryRoute: 'lesson' | 'lessons';
   secondaryExternalUrl: string;
   internationalLabel?: string;
   internationalUrl?: string;
@@ -285,46 +221,24 @@ export function resolveCourseCohort(
   );
 }
 
-export function getLiveSeatsCopy(course: CourseDocument, cohort?: Cohort): string | null {
-  if (!cohort || course.delivery_mode === 'self_paced' || course.status === 'self_paced') {
-    return null;
-  }
-  if (cohort.status === 'full' || cohort.seatsLeft <= 0) {
-    return 'Cohort full';
-  }
-  if (
-    course.status === 'early_bird' &&
-    cohort.earlyBird?.active &&
-    cohort.earlyBird.seatsLeft > 0
-  ) {
-    return `${cohort.earlyBird.seatsLeft} early-bird spots · ${cohort.seatsLeft} of ${cohort.capacity} seats left`;
-  }
-  if (course.status === 'early_bird' || course.status === 'standard') {
-    return `${cohort.seatsLeft} of ${cohort.capacity} seats left`;
-  }
-  return `${cohort.capacity} seat cap`;
-}
-
 export function getDynamicCtaCopy(course: CourseDocument, cohort?: Cohort): DynamicCtaCopy {
   const cohortNum = course.cohort_number ?? 1;
   const nextNum = course.next_cohort_number ?? cohortNum + 1;
   const isLiveOpen =
     course.delivery_mode === 'live_cohort' &&
     (course.status === 'early_bird' || course.status === 'standard');
-  const isSoldOut = Boolean(
-    isLiveOpen && cohort && (cohort.status === 'full' || cohort.seatsLeft <= 0)
-  );
+  const isSoldOut = Boolean(isLiveOpen && cohort && cohort.status === 'full');
 
   if (isSoldOut) {
     return {
-      navLabel: `Cohort ${cohortNum} Full · Waitlist`,
-      primaryLabel: `Cohort ${cohortNum} Full · Join Cohort ${nextNum} Waitlist`,
+      navLabel: `Cohort ${cohortNum} Closed · Waitlist`,
+      primaryLabel: `Cohort ${cohortNum} Closed · Join Cohort ${nextNum} Waitlist`,
       primaryActionType: 'closed_waitlist',
       primaryExternalUrl: course.pricing.waitlist_url,
       secondaryLabel: 'Watch Free Lesson →',
       secondaryRoute: 'lesson',
       secondaryExternalUrl: '',
-      microCopy: `Cohort ${cohortNum} is currently full. Join the Cohort ${nextNum} waitlist for priority notice when the next seats open.`,
+      microCopy: `Cohort ${cohortNum} is currently closed. Join the Cohort ${nextNum} waitlist for priority notice when the next cohort opens.`,
     };
   }
 
@@ -342,32 +256,28 @@ export function getDynamicCtaCopy(course: CourseDocument, cohort?: Cohort): Dyna
       };
     case 'early_bird':
     case 'standard': {
+      const selarUrl = course.pricing.selar_url?.trim() || '';
       const gumroadUrl = course.pricing.gumroad_url?.trim() || '';
       const hasGumroad = /^https?:\/\//i.test(gumroadUrl);
       const earlyBirdActive =
-        course.status === 'early_bird' &&
-        Boolean(course.pricing.ngn_early_bird?.trim()) &&
-        (!cohort || (cohort.earlyBird?.active !== false && (cohort.earlyBird?.seatsLeft ?? 1) > 0));
+        course.status === 'early_bird' && Boolean(course.pricing.ngn_early_bird?.trim());
       const displayPrice = (
         earlyBirdActive ? course.pricing.ngn_early_bird : course.pricing.ngn_standard
       )?.trim();
-      const seatsNote =
-        cohort && course.delivery_mode === 'live_cohort'
-          ? `${cohort.seatsLeft} of ${cohort.capacity} seats remaining`
-          : `Capped at ${course.seat_cap} students`;
-      const checkoutHint = course.pricing.show_installments
-        ? '2-part deposit or course codes available at checkout.'
-        : 'Have a waitlist or installment code? Enter it during checkout.';
+      const scheduleNote =
+        course.delivery_mode === 'live_cohort'
+          ? `Cohort ${cohortNum} (${course.date_range})`
+          : course.duration_label;
       const statePrefix = earlyBirdActive ? 'Early-Bird Open' : 'Registration Open';
       return {
         navLabel: earlyBirdActive
           ? `Early-Bird Open · Cohort ${cohortNum}`
           : `Registration Open · Cohort ${cohortNum}`,
         primaryLabel: displayPrice
-          ? `${statePrefix} · Reserve Seat (${displayPrice})`
-          : `${statePrefix} · Reserve Cohort ${cohortNum} Seat`,
+          ? `${statePrefix} · Register on Selar (${displayPrice})`
+          : `${statePrefix} · Register on Selar`,
         primaryActionType: earlyBirdActive ? 'enroll_early' : 'enroll_standard',
-        primaryExternalUrl: '',
+        primaryExternalUrl: selarUrl,
         secondaryLabel: 'Watch Free Lesson →',
         secondaryRoute: 'lesson',
         secondaryExternalUrl: '',
@@ -377,20 +287,21 @@ export function getDynamicCtaCopy(course: CourseDocument, cohort?: Cohort): Dyna
               internationalUrl: gumroadUrl,
             }
           : {}),
-        microCopy: `${seatsNote}. ${checkoutHint}`,
+        microCopy: `${scheduleNote}. Instant registration and access delivery via Selar.`,
       };
     }
     case 'self_paced': {
+      const selarUrl = course.pricing.selar_url?.trim() || '';
       const gumroadUrl = course.pricing.gumroad_url?.trim() || '';
       const hasGumroad = /^https?:\/\//i.test(gumroadUrl);
       const standardPrice = course.pricing.ngn_standard?.trim();
       return {
         navLabel: 'Self-Paced · Start Anytime',
         primaryLabel: standardPrice
-          ? `Self-Paced · Enroll Now (${standardPrice})`
-          : 'Self-Paced · Get Instant Access',
+          ? `Self-Paced · Buy on Selar (${standardPrice})`
+          : 'Self-Paced · Get Instant Access on Selar',
         primaryActionType: 'self_paced',
-        primaryExternalUrl: '',
+        primaryExternalUrl: selarUrl,
         secondaryLabel: 'Watch Free Lesson →',
         secondaryRoute: 'lesson',
         secondaryExternalUrl: '',
@@ -401,7 +312,7 @@ export function getDynamicCtaCopy(course: CourseDocument, cohort?: Cohort): Dyna
             }
           : {}),
         microCopy:
-          'Self-paced edition. Lifetime access to recordings and templates—enter a course code at checkout if you have one.',
+          'Self-paced edition. Lifetime access to recordings, templates, and prompts via Selar.',
       };
     }
     case 'closed':
@@ -422,8 +333,8 @@ export function getCourseStatusBadge(course: CourseDocument, cohort?: Cohort): s
   const isLiveOpen =
     course.delivery_mode === 'live_cohort' &&
     (course.status === 'early_bird' || course.status === 'standard');
-  if (isLiveOpen && cohort && (cohort.status === 'full' || cohort.seatsLeft <= 0)) {
-    return `COHORT ${course.cohort_number ?? 1} FULL · COHORT ${course.next_cohort_number ?? (course.cohort_number ?? 1) + 1} WAITLIST OPEN`;
+  if (isLiveOpen && cohort && cohort.status === 'full') {
+    return `COHORT ${course.cohort_number ?? 1} CLOSED · COHORT ${course.next_cohort_number ?? (course.cohort_number ?? 1) + 1} WAITLIST OPEN`;
   }
   switch (course.status) {
     case 'waitlist':

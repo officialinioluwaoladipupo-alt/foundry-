@@ -51,6 +51,13 @@ export function Layout({ route, onNavigate, children }: LayoutProps) {
     onNavigate(target, options);
   };
 
+  const activeSocialLinks = [
+    { label: 'Instagram', href: safeExternalHref(siteSettings.social_links.instagram) },
+    { label: 'X', href: safeExternalHref(siteSettings.social_links.x) },
+    { label: 'LinkedIn', href: safeExternalHref(siteSettings.social_links.linkedin) },
+    { label: 'YouTube', href: safeExternalHref(siteSettings.social_links.youtube) },
+  ].filter((item): item is { label: string; href: string } => Boolean(item.href));
+
   return (
     <div className="relative min-h-screen flex flex-col bg-[#222320] text-[#DFE2E2] overflow-x-clip">
       <DitherBackdrop />
@@ -179,57 +186,27 @@ export function Layout({ route, onNavigate, children }: LayoutProps) {
             <p className="text-sm text-[#DFE2E2] max-w-sm leading-relaxed">
               Foundry by IVO — {siteSettings.tagline}
             </p>
-            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-sm text-[#A2A6A0] pt-1">
-              {safeExternalHref(siteSettings.social_links.instagram) && (
-                <a
-                  href={safeExternalHref(siteSettings.social_links.instagram)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-[#D4FF3A] transition-colors"
-                >
-                  Instagram
-                </a>
-              )}
-              {safeExternalHref(siteSettings.social_links.x) && (
-                <>
-                  <span className="text-[#353734]" aria-hidden="true">·</span>
-                  <a
-                    href={safeExternalHref(siteSettings.social_links.x)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-[#D4FF3A] transition-colors"
-                  >
-                    X
-                  </a>
-                </>
-              )}
-              {safeExternalHref(siteSettings.social_links.linkedin) && (
-                <>
-                  <span className="text-[#353734]" aria-hidden="true">·</span>
-                  <a
-                    href={safeExternalHref(siteSettings.social_links.linkedin)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-[#D4FF3A] transition-colors"
-                  >
-                    LinkedIn
-                  </a>
-                </>
-              )}
-              {safeExternalHref(siteSettings.social_links.youtube) && (
-                <>
-                  <span className="text-[#353734]" aria-hidden="true">·</span>
-                  <a
-                    href={safeExternalHref(siteSettings.social_links.youtube)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-[#D4FF3A] transition-colors"
-                  >
-                    YouTube
-                  </a>
-                </>
-              )}
-            </div>
+            {activeSocialLinks.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-sm text-[#A2A6A0] pt-1">
+                {activeSocialLinks.map((social, idx) => (
+                  <span key={social.label} className="inline-flex items-center gap-3.5">
+                    {idx > 0 && (
+                      <span className="text-[#353734]" aria-hidden="true">
+                        ·
+                      </span>
+                    )}
+                    <a
+                      href={social.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-[#D4FF3A] transition-colors"
+                    >
+                      {social.label}
+                    </a>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="md:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-8 text-sm">

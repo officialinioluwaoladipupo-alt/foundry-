@@ -1,33 +1,4 @@
-import type {
-  AccessCodeTierType,
-  Cohort,
-  CourseDocument,
-} from '../types/foundry';
-
-export function parseNairaToKobo(raw: string): number {
-  const cleaned = (raw || '').replace(/[^0-9.]/g, '');
-  const match = cleaned.match(/\d+(?:\.\d+)?/);
-  const major = match ? Number(match[0]) : 0;
-  if (!Number.isFinite(major) || major <= 0) return 0;
-  return Math.round(major * 100);
-}
-
-export function formatNairaFromKobo(kobo: number): string {
-  const major = Math.round((Number(kobo) || 0) / 100);
-  return `₦${major.toLocaleString('en-NG')}`;
-}
-
-export function computeBalanceSplit(totalRaw: string, depositRaw: string) {
-  const totalKobo = parseNairaToKobo(totalRaw);
-  const depositKobo = parseNairaToKobo(depositRaw);
-  const balanceKobo = Math.max(0, totalKobo - depositKobo);
-  return {
-    totalKobo,
-    depositKobo,
-    balanceKobo,
-    balanceLabel: formatNairaFromKobo(balanceKobo),
-  };
-}
+import type { Cohort, CourseDocument } from '../types/foundry';
 
 export function parseMaxNumberFromRange(raw: string, fallback: number): number {
   const matches = (raw || '').match(/\d+/g);
@@ -59,21 +30,6 @@ export function getTimestampMillis(ts: unknown): number {
     if (typeof maybe.seconds === 'number') return maybe.seconds * 1000;
   }
   return 0;
-}
-
-export function buildRandomCode(tierType: AccessCodeTierType): string {
-  const prefix =
-    tierType === 'early_bird_full'
-      ? 'WL-EB'
-      : tierType === 'early_bird_installment'
-        ? 'WL-INST'
-        : 'INST';
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let suffix = '';
-  for (let i = 0; i < 4; i++) {
-    suffix += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return `${prefix}-${suffix}`;
 }
 
 export function formatAdminError(err: unknown, fallback: string): string {
@@ -132,7 +88,6 @@ export function buildDefaultCohortForCourse(course: CourseDocument): Cohort {
     capacity,
     Math.max(0, parseMaxNumberFromRange(course.early_bird_limit, 7))
   );
-  const split = computeBalanceSplit(course.pricing.ngn_standard, course.pricing.ngn_deposit);
   const cohortNum = course.cohort_number ?? 1;
   const cohortStatus: Cohort['status'] =
     course.status === 'self_paced'
@@ -170,7 +125,7 @@ export function buildDefaultCohortForCourse(course: CourseDocument): Cohort {
         id: 'early-bird',
         name: 'Early-bird',
         price: course.pricing.ngn_early_bird || '₦20,000',
-        description: 'Discounted waitlist seat.',
+        description: 'Discounted early-bird registration for waitlist members.',
         closes: 'Before public open',
         limit: ebLimit,
         active: true,
@@ -179,14 +134,14 @@ export function buildDefaultCohortForCourse(course: CourseDocument): Cohort {
         id: 'standard',
         name: 'Standard',
         price: course.pricing.ngn_standard || '₦25,000',
-        description: 'Full cohort seat access.',
+        description: 'Full cohort registration and live session access.',
         closes: 'Cohort start',
         limit: capacity,
         active: true,
       },
     ],
-    depositPrice: course.pricing.ngn_deposit || '₦15,000',
-    balancePrice: split.balanceLabel,
+    depositPrice: '',
+    balancePrice: '',
     featured: false,
     isPublic: true,
   };
@@ -249,20 +204,13 @@ export function createBlankCourse(nextSortOrder: number): CourseDocument {
       duration: '10 mins',
       key_takeaways: [],
     },
-    sealed_group_link: '',
     pricing: {
       is_announced: false,
       ngn_early_bird: '₦20,000',
       ngn_standard: '₦25,000',
-      ngn_deposit: '₦15,000',
-      ngn_balance: '₦10,000',
       usd_standard: '$29–$35',
-      show_installments: false,
-      prefer_static_links: false,
       waitlist_url: '',
-      paystack_early_url: '',
-      paystack_standard_url: '',
-      paystack_deposit_url: '',
+      selar_url: '',
       gumroad_url: '',
     },
     prerequisites: ['Laptop with reliable internet connection.'],
