@@ -2,7 +2,7 @@ import { CHECKLIST_ITEMS } from '../data/seedData';
 
 export function downloadAiSlopChecklist(): void {
   const lines = [
-    '# Foundry by IVO — Architecture Portfolio AI Slop Audit Checklist',
+    '# Foundry by IVO: Architecture Portfolio AI Slop Audit Checklist',
     'From: How to Spot and Fix AI Slop in an Architecture Portfolio (Day 13 Audit)',
     'Website: https://ivostudio.com.ng | Contact: inioluwa@ivostudio.com.ng',
     '',

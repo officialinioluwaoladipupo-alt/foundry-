@@ -35,7 +35,7 @@ export function AboutPage({ onNavigate }: AboutPageProps) {
             <p>
               I&apos;m Inioluwa Oladipupo (IVO). Foundry started because architecture school
               teaches spatial thinking well, yet leaves graduates without the digital execution
-              skills—AI direction, web building, and workflow automation—needed to ship their work
+              skills (AI direction, web building, and workflow automation) needed to ship their work
               and practice at full speed.
             </p>
             <p className="text-[#DFE2E2]">{siteSettings.founder_bio_highlight}</p>

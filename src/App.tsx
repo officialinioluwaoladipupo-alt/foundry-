@@ -183,7 +183,7 @@ function FoundryShell() {
 
     let title = `Foundry by IVO | ${siteSettings.tagline}`;
     let desc =
-      'Practical courses in AI, web development, and workflow automation for architects who want to ship real digital work—not just collect certificates.';
+      'Practical courses in AI, web development, and workflow automation for architects who want to ship real digital work, not just collect certificates.';
     let canonicalPath = '/';
 
     if (route === 'admin') {

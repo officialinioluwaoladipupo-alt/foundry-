@@ -184,7 +184,7 @@ export function Layout({ route, onNavigate, children }: LayoutProps) {
               </span>
             </div>
             <p className="text-sm text-[#DFE2E2] max-w-sm leading-relaxed">
-              Foundry by IVO — {siteSettings.tagline}
+              Foundry by IVO · {siteSettings.tagline}
             </p>
             {activeSocialLinks.length > 0 && (
               <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-sm text-[#A2A6A0] pt-1">

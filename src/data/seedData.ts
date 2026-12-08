@@ -277,7 +277,7 @@ export const INITIAL_COURSES: CourseDocument[] = [
       {
         question: 'Do I get a certificate?',
         answer:
-          'Yes — a certificate of completion is issued when you ship your live site by Day 14 and submit at least 10 of the 14 daily deliverables.',
+          'Yes. A certificate of completion is issued when you ship your live site by Day 14 and submit at least 10 of the 14 daily deliverables.',
       },
     ],
     testimonials: [],
@@ -369,7 +369,7 @@ export const CHECKLIST_ITEMS = [
     id: 'drawings',
     title: 'Give drawings room instead of cropping them into tiny cards',
     detail:
-      'Floorplans, sections, and axonometrics need breathing room and high-contrast legibility—never cram 3-line text overlays over drawings.',
+      'Floorplans, sections, and axonometrics need breathing room and high-contrast legibility. Never cram 3-line text overlays over drawings.',
   },
   {
     id: 'security',

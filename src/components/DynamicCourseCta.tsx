@@ -60,7 +60,7 @@ export function DynamicCourseCta({
       ? 'w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-5 sm:px-6 py-3.5 text-sm font-semibold rounded-full bg-[#222320] text-white hover:bg-black transition-colors cursor-pointer text-center whitespace-normal sm:whitespace-nowrap'
       : variant === 'card'
         ? 'w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer text-center whitespace-normal sm:whitespace-nowrap'
-        : 'w-full sm:w-auto inline-flex items-center justify-between sm:justify-center gap-3 pl-5 sm:pl-6 pr-2 py-2 min-h-[48px] text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer text-left sm:text-center whitespace-normal sm:whitespace-nowrap';
+        : 'w-full sm:w-auto inline-flex items-center justify-center gap-3 px-5 sm:pl-6 sm:pr-2 py-2 min-h-[48px] text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-colors cursor-pointer text-center whitespace-normal sm:whitespace-nowrap';
 
   const secondaryClass =
     variant === 'limeBanner'

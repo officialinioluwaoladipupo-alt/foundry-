@@ -1686,7 +1686,7 @@ export function AdminConsolePage() {
 
               <div className="space-y-2">
                 <label className="block text-xs text-[#A2A6A0]">
-                  Cover Image URL (optional — accepts https://... or local /assets/... path)
+                  Cover Image URL (optional, accepts https://... or local /assets/... path)
                 </label>
                 <input
                   type="text"
@@ -1740,11 +1740,11 @@ export function AdminConsolePage() {
                     }}
                     className={inputClass}
                   >
-                    <option value="waitlist">waitlist — Waitlist Open</option>
-                    <option value="early_bird">early_bird — Early-Bird Registration Open</option>
-                    <option value="standard">standard — Registration Open (Standard)</option>
-                    <option value="self_paced">self_paced — Self-Paced (Start Anytime)</option>
-                    <option value="closed">closed — Registration Closed (In Session)</option>
+                    <option value="waitlist">waitlist: Waitlist Open</option>
+                    <option value="early_bird">early_bird: Early-Bird Registration Open</option>
+                    <option value="standard">standard: Registration Open (Standard)</option>
+                    <option value="self_paced">self_paced: Self-Paced (Start Anytime)</option>
+                    <option value="closed">closed: Registration Closed (In Session)</option>
                   </select>
                 </div>
                 <div>
@@ -2330,7 +2330,7 @@ export function AdminConsolePage() {
                 </div>
                 <div>
                   <label className="block text-xs text-[#A2A6A0] mb-1">
-                    Checklist Download URL (optional — leave blank for built-in checklist)
+                    Checklist Download URL (optional, leave blank for built-in checklist)
                   </label>
                   <input
                     type="text"
@@ -3233,7 +3233,7 @@ export function AdminConsolePage() {
 
                 <div>
                   <label className="block text-xs font-medium text-[#DFE2E2] mb-1">
-                    Live Session URL (Zoom / Google Meet — optional)
+                    Live Session URL (Zoom / Google Meet, optional)
                   </label>
                   <input
                     type="url"
@@ -3249,7 +3249,7 @@ export function AdminConsolePage() {
 
                 <div>
                   <label className="block text-xs font-medium text-[#DFE2E2] mb-1">
-                    Pre-Work Checklist Note (optional — shared with enrolled cohort)
+                    Pre-Work Checklist Note (optional, shared with enrolled cohort)
                   </label>
                   <textarea
                     rows={2}

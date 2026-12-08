@@ -60,7 +60,7 @@ export function HomePage({ onNavigate, onWaitlist }: HomePageProps) {
           <HeroEntrance delay={0.14} y={12}>
             <p className="text-base md:text-lg text-[#A2A6A0] leading-relaxed max-w-2xl mx-auto mb-8 sm:mb-9">
               Practical courses in AI, web development, and workflow automation for architects who
-              want to ship real digital work—not just collect certificates.
+              want to ship real digital work, not just collect certificates.
             </p>
           </HeroEntrance>
 
@@ -69,7 +69,7 @@ export function HomePage({ onNavigate, onWaitlist }: HomePageProps) {
               <button
                 type="button"
                 onClick={() => onNavigate('courses')}
-                className="w-full sm:w-auto inline-flex items-center justify-between sm:justify-center gap-3 pl-5 sm:pl-6 pr-2 py-2 min-h-[48px] text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-all duration-150 hover:-translate-y-0.5 cursor-pointer whitespace-normal sm:whitespace-nowrap"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-5 sm:pl-6 sm:pr-2 py-2 min-h-[48px] text-sm font-semibold rounded-full bg-[#D4FF3A] text-[#222320] hover:bg-[#c6f326] transition-all duration-150 hover:-translate-y-0.5 cursor-pointer text-center whitespace-normal sm:whitespace-nowrap"
               >
                 <span>Explore All Courses</span>
                 <span className="w-8 h-8 rounded-full bg-[#222320] text-white flex items-center justify-center shrink-0">
@@ -96,7 +96,7 @@ export function HomePage({ onNavigate, onWaitlist }: HomePageProps) {
             <div className="lg:col-span-6">
               <p className="text-xs font-mono text-[#D4FF3A] mb-3">Philosophy</p>
               <h2 className="font-display text-2xl sm:text-3xl md:text-5xl font-semibold tracking-tight text-white [text-wrap:balance] mb-4 sm:mb-5">
-                Becoming digitally capable—not just faster at CAD.
+                Becoming digitally capable, not just faster at CAD.
               </h2>
               <p className="text-base text-[#A2A6A0] leading-relaxed">
                 Traditional architectural education teaches you how to draft and model in AutoCAD,
